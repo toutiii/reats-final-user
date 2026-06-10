@@ -4,21 +4,31 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { StackNavigation } from "@/types/navigation";
 
+import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useNavigation } from "@react-navigation/native";
 import React, { useEffect, useState } from "react";
-import { SafeAreaView, View, TouchableOpacity, StatusBar } from "react-native";
+import { Image, SafeAreaView, StatusBar, TouchableOpacity, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSequence,
-  withSpring,
   withTiming,
   interpolateColor,
-  withRepeat,
   SharedValue
 } from "react-native-reanimated";
+
+// Shared motion language: one easing curve, one duration scale, one stagger step.
+const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
+const EASE_SOFT = Easing.out(Easing.quad);
+const DURATION = 520;
+const DURATION_EXIT = 170;
+const DURATION_DOT = 300;
+const DURATION_BG = 600;
+const STAGGER = 55;
+const RISE = 14;
+const SLIDE = 48;
 
 type OnboardingSlide = {
   id: number;
@@ -29,122 +39,88 @@ type OnboardingSlide = {
   accentColor: string;
   secondaryColor: string;
   icon: string;
+  badges: [string, string];
   features: string[];
 };
 
-type FeatureDotProps = {
+type FeatureChipProps = {
   feature: string;
   delay: number;
   accentColor: string;
-  index: number;
 };
 
-type IconIllustrationProps = {
+type PlateHeroProps = {
   icon: string;
   accentColor: string;
   secondaryColor: string;
+  badges: [string, string];
 };
 
-type FloatingParticleProps = {
-  accentColor: string;
-  delay: number;
-  size: number;
-  startX: number;
-  startY: number;
+type ProgressDotProps = {
+  active: boolean;
+  color: string;
 };
 
 const onboardingData: OnboardingSlide[] = [
   {
     id: 1,
-    title: "Réservez\ninstantanément",
-    description: "Trouvez un chauffeur en quelques secondes, où que vous soyez dans la ville.",
-    backgroundColor: "#1A1A1A",
-    gradientColors: ["#1A1A1A", "#2D1810"],
-    accentColor: "#FF7622",
-    secondaryColor: "#FF9854",
-    icon: "🚗",
-    features: ["Géolocalisation précise", "Temps d'attente minimal", "Confirmation instantanée"]
+    title: "Découvre les\nmeilleurs restaurants",
+    description: "Parcours les restaurants autour de toi et trouve ton prochain repas en quelques secondes.",
+    backgroundColor: "#120D0A",
+    gradientColors: ["#3A1D0E", "#120D0A"],
+    accentColor: "#FF6347",
+    secondaryColor: "#FF9472",
+    icon: "🍽️",
+    badges: ["🔥", "⭐"],
+    features: ["Restaurants vérifiés", "Toutes les cuisines", "Avis clients réels"]
   },
   {
     id: 2,
-    title: "Suivez votre\ntrajet en direct",
-    description: "Voyez votre chauffeur arriver et suivez chaque étape de votre course.",
-    backgroundColor: "#1A1A1A",
-    gradientColors: ["#1A1A1A", "#1A2520"],
-    accentColor: "#00D9A3",
+    title: "Compose ton\nrepas idéal",
+    description: "Ajoute tes plats préférés au panier et adapte chaque commande à ton goût.",
+    backgroundColor: "#0A1413",
+    gradientColors: ["#0E332E", "#0A1413"],
+    accentColor: "#2EC4B6",
     secondaryColor: "#4DFFCD",
-    icon: "📍",
-    features: ["Suivi GPS temps réel", "Localisation du chauffeur", "Temps d'arrivée précis"]
+    icon: "🥡",
+    badges: ["🥗", "✨"],
+    features: ["Menus détaillés", "Plats personnalisables", "Panier en temps réel"]
   },
   {
     id: 3,
-    title: "Paiement\nautomatique",
-    description: "Réglez votre course automatiquement et en toute sécurité.",
-    backgroundColor: "#1A1A1A",
-    gradientColors: ["#1A1A1A", "#2D2410"],
+    title: "Livraison rapide\net suivie",
+    description: "Suis ta commande en direct, de la cuisine jusqu'à ta porte.",
+    backgroundColor: "#13100A",
+    gradientColors: ["#3A2D0E", "#13100A"],
     accentColor: "#FFB700",
     secondaryColor: "#FFCE3D",
-    icon: "💳",
-    features: ["Paiement sécurisé", "Sans contact", "Reçu automatique"]
+    icon: "🛵",
+    badges: ["⚡", "📍"],
+    features: ["Suivi en direct", "Livraison express", "Temps d'arrivée précis"]
   },
   {
     id: 4,
-    title: "Voyagez en\ntout confort",
-    description: "Des véhicules propres avec des chauffeurs professionnels évalués.",
-    backgroundColor: "#1A1A1A",
-    gradientColors: ["#1A1A1A", "#2D1824"],
-    accentColor: "#FF4D94",
-    secondaryColor: "#FF7BB3",
-    icon: "⭐",
-    features: ["Véhicules premium", "Chauffeurs vérifiés", "Évaluation 5 étoiles"]
+    title: "Paie et\nrégale-toi",
+    description: "Règle en toute sécurité et note ton expérience après chaque commande.",
+    backgroundColor: "#130A0E",
+    gradientColors: ["#3A0E22", "#130A0E"],
+    accentColor: "#FF4D6D",
+    secondaryColor: "#FF7B9C",
+    icon: "😋",
+    badges: ["⭐", "💳"],
+    features: ["Paiement sécurisé", "Sans contact", "Note tes plats"]
   }
 ];
 
-const FloatingParticle: React.FC<FloatingParticleProps> = ({
-  accentColor,
-  delay,
-  size,
-  startX,
-  startY
-}) => {
-  const translateY: SharedValue<number> = useSharedValue(0);
-  const opacity: SharedValue<number> = useSharedValue(0);
-  const scale: SharedValue<number> = useSharedValue(0.5);
+const FeatureChip: React.FC<FeatureChipProps> = ({ feature, delay, accentColor }) => {
+  const translateY: SharedValue<number> = useSharedValue(RISE);
 
   useEffect(() => {
-    translateY.value = withDelay(
-      delay,
-      withRepeat(
-        withSequence(
-          withTiming(-30, { duration: 2000, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0, { duration: 2000, easing: Easing.inOut(Easing.ease) })
-        ),
-        -1,
-        true
-      )
-    );
-
-    opacity.value = withDelay(
-      delay,
-      withRepeat(
-        withSequence(
-          withTiming(0.6, { duration: 2000 }),
-          withTiming(0.2, { duration: 2000 })
-        ),
-        -1,
-        true
-      )
-    );
-
-    scale.value = withDelay(delay, withSpring(1, { damping: 15, stiffness: 100 }));
+    translateY.value = withDelay(delay, withTiming(0, { duration: DURATION, easing: EASE_OUT }));
   }, [delay]);
 
   const animatedStyle = useAnimatedStyle((): any => ({
-    opacity: opacity.value,
-    transform: [
-      { translateY: translateY.value },
-      { scale: scale.value }
-    ],
+    transform: [{ translateY: translateY.value }],
   }));
 
   return (
@@ -152,150 +128,136 @@ const FloatingParticle: React.FC<FloatingParticleProps> = ({
       style={[
         animatedStyle,
         {
-          position: "absolute",
-          left: startX,
-          top: startY,
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: accentColor,
+          backgroundColor: "rgba(255,255,255,0.06)",
+          borderWidth: 1,
+          borderColor: "rgba(255,255,255,0.1)",
         }
       ]}
-    />
-  );
-};
-
-const FeatureDot: React.FC<FeatureDotProps> = ({ feature, delay, accentColor, index }) => {
-  const opacity: SharedValue<number> = useSharedValue(0);
-  const translateX: SharedValue<number> = useSharedValue(-30);
-  const scale: SharedValue<number> = useSharedValue(0.8);
-
-  useEffect(() => {
-    opacity.value = withDelay(delay, withTiming(1, { duration: 500 }));
-    translateX.value = withDelay(delay, withSpring(0, { damping: 15, stiffness: 150 }));
-    scale.value = withDelay(delay, withSpring(1, { damping: 12, stiffness: 120 }));
-  }, [delay]);
-
-  const animatedStyle = useAnimatedStyle((): any => ({
-    opacity: opacity.value,
-    transform: [
-      { translateX: translateX.value },
-      { scale: scale.value }
-    ],
-  }));
-
-  return (
-    <Animated.View style={[animatedStyle]} className="flex-row items-center mb-4">
+      className="flex-row items-center self-start rounded-2xl px-4 py-3 mb-3"
+    >
       <View
-        className="w-8 h-8 rounded-xl mr-3 items-center justify-center shadow-lg"
-        style={{
-          backgroundColor: `${accentColor}20`,
-        }}
+        className="w-6 h-6 rounded-full items-center justify-center mr-3"
+        style={{ backgroundColor: accentColor }}
       >
-        <View
-          className="w-2.5 h-2.5 rounded-full"
-          style={{ backgroundColor: accentColor }}
-        />
+        <Feather name="check" size={14} color="#FFFFFF" />
       </View>
-      <Text className="text-white/90 text-base font-medium flex-1">{feature}</Text>
+      <Text className="text-white/90 text-base font-semibold">{feature}</Text>
     </Animated.View>
   );
 };
 
-const IconIllustration: React.FC<IconIllustrationProps> = ({ icon, accentColor, secondaryColor }) => {
-  const scale: SharedValue<number> = useSharedValue(0);
-  const rotate: SharedValue<number> = useSharedValue(-180);
-  const pulseScale: SharedValue<number> = useSharedValue(1);
+const PlateHero: React.FC<PlateHeroProps> = ({ icon, accentColor, secondaryColor, badges }) => {
+  const scale: SharedValue<number> = useSharedValue(0.94);
 
   useEffect(() => {
-    scale.value = withSpring(1, { damping: 15, stiffness: 100 });
-    rotate.value = withSpring(0, { damping: 20, stiffness: 80 });
-
-    // Pulse animation
-    pulseScale.value = withRepeat(
-      withSequence(
-        withTiming(1.05, { duration: 2000, easing: Easing.inOut(Easing.ease) }),
-        withTiming(1, { duration: 2000, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1,
-      true
-    );
+    scale.value = 0.94;
+    scale.value = withTiming(1, { duration: DURATION, easing: EASE_OUT });
   }, [icon]);
 
   const containerStyle = useAnimatedStyle((): any => ({
-    transform: [
-      { scale: scale.value },
-      { rotate: `${rotate.value}deg` }
-    ],
-  }));
-
-  const pulseStyle = useAnimatedStyle((): any => ({
-    transform: [{ scale: pulseScale.value }],
+    transform: [{ scale: scale.value }],
   }));
 
   return (
     <Animated.View style={[containerStyle]} className="items-center justify-center">
-      {/* Animated outer glow ring */}
-      <Animated.View
-        style={[pulseStyle]}
-        className="absolute w-48 h-48 rounded-full"
-      >
+      {/* Soft glow halo */}
+      <View className="absolute w-72 h-72 rounded-full">
         <View
           className="w-full h-full rounded-full"
-          style={{
-            backgroundColor: accentColor,
-            opacity: 0.1,
-          }}
-        />
-      </Animated.View>
-
-      {/* Middle ring */}
-      <View
-        className="absolute w-40 h-40 rounded-full"
-        style={{
-          backgroundColor: accentColor,
-          opacity: 0.15,
-        }}
-      />
-
-      {/* Main icon container with glassmorphism */}
-      <View
-        className="w-32 h-32 rounded-3xl items-center justify-center relative"
-        style={{
-          backgroundColor: `${accentColor}30`,
-        }}
-      >
-        {/* Border glow */}
-        <View
-          className="absolute inset-0 rounded-3xl border-2"
-          style={{
-            borderColor: accentColor,
-            opacity: 0.4,
-          }}
-        />
-
-        {/* Icon with shadow */}
-        <View className="items-center justify-center">
-          <Text className="text-6xl" style={{ textShadowColor: "rgba(0,0,0,0.3)", textShadowOffset: {width: 0, height: 4}, textShadowRadius: 8 }}>
-            {icon}
-          </Text>
-        </View>
-
-        {/* Decorative corner dots */}
-        <View
-          className="absolute -top-3 -right-3 w-6 h-6 rounded-full shadow-lg"
-          style={{ backgroundColor: secondaryColor }}
-        />
-        <View
-          className="absolute -bottom-3 -left-3 w-5 h-5 rounded-full shadow-lg"
-          style={{ backgroundColor: accentColor }}
-        />
-        <View
-          className="absolute -top-2 -left-3 w-3 h-3 rounded-full shadow-lg"
-          style={{ backgroundColor: secondaryColor, opacity: 0.6 }}
+          style={{ backgroundColor: accentColor, opacity: 0.14 }}
         />
       </View>
+
+      {/* Concentric rings */}
+      <View
+        className="absolute w-64 h-64 rounded-full"
+        style={{ borderWidth: 1, borderColor: `${accentColor}33` }}
+      />
+      <View
+        className="absolute w-52 h-52 rounded-full"
+        style={{ borderWidth: 1, borderColor: `${accentColor}22` }}
+      />
+
+      {/* Plate disc */}
+      <View className="w-44 h-44 rounded-full overflow-hidden">
+        <LinearGradient
+          colors={[`${accentColor}55`, `${secondaryColor}22`]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        >
+          <View
+            className="w-32 h-32 rounded-full items-center justify-center"
+            style={{
+              backgroundColor: "rgba(255,255,255,0.08)",
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.16)",
+            }}
+          >
+            <Text
+              className="text-6xl"
+              style={{
+                textShadowColor: "rgba(0,0,0,0.35)",
+                textShadowOffset: { width: 0, height: 4 },
+                textShadowRadius: 10,
+              }}
+            >
+              {icon}
+            </Text>
+          </View>
+        </LinearGradient>
+      </View>
+
+      {/* Floating badges */}
+      <View
+        className="absolute -top-1 -right-2 w-12 h-12 rounded-2xl items-center justify-center"
+        style={{
+          backgroundColor: "rgba(255,255,255,0.1)",
+          borderWidth: 1,
+          borderColor: "rgba(255,255,255,0.16)",
+        }}
+      >
+        <Text className="text-xl">{badges[0]}</Text>
+      </View>
+      <View
+        className="absolute -bottom-1 -left-2 w-11 h-11 rounded-2xl items-center justify-center"
+        style={{
+          backgroundColor: "rgba(255,255,255,0.1)",
+          borderWidth: 1,
+          borderColor: "rgba(255,255,255,0.16)",
+        }}
+      >
+        <Text className="text-lg">{badges[1]}</Text>
+      </View>
     </Animated.View>
+  );
+};
+
+const ProgressDot: React.FC<ProgressDotProps> = ({ active, color }) => {
+  const width: SharedValue<number> = useSharedValue(active
+? 28
+: 8);
+
+  useEffect(() => {
+    width.value = withTiming(active
+? 28
+: 8, { duration: DURATION_DOT, easing: EASE_OUT });
+  }, [active]);
+
+  const animatedStyle = useAnimatedStyle((): any => ({
+    width: width.value,
+  }));
+
+  return (
+    <Animated.View
+      className="h-1.5 rounded-full"
+      style={[
+        animatedStyle,
+        { backgroundColor: active
+? color
+: "rgba(255,255,255,0.22)" }
+      ]}
+    />
   );
 };
 
@@ -304,45 +266,38 @@ const StartPage: React.FC = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   // Animation values
-  const containerOpacity: SharedValue<number> = useSharedValue(0);
   const bgProgress: SharedValue<number> = useSharedValue(0);
-  const contentOpacity: SharedValue<number> = useSharedValue(0);
-  const contentTranslateY: SharedValue<number> = useSharedValue(60);
   const headerOpacity: SharedValue<number> = useSharedValue(0);
-  const titleOpacity: SharedValue<number> = useSharedValue(0);
-  const titleScale: SharedValue<number> = useSharedValue(0.9);
-  const buttonOpacity: SharedValue<number> = useSharedValue(0);
-  const buttonTranslateY: SharedValue<number> = useSharedValue(40);
+  const headerTranslateY: SharedValue<number> = useSharedValue(-8);
+  const contentOpacity: SharedValue<number> = useSharedValue(0);
+  const contentTranslateX: SharedValue<number> = useSharedValue(0);
+
+  const animateIn = () => {
+    contentOpacity.value = withTiming(1, { duration: DURATION, easing: EASE_OUT });
+    contentTranslateX.value = withTiming(0, { duration: DURATION, easing: EASE_OUT });
+  };
 
   const goToNext = () => {
     if (currentIndex < onboardingData.length - 1) {
-      performTransition(() => setCurrentIndex(currentIndex + 1));
+      performTransition(1, () => setCurrentIndex(currentIndex + 1));
     }
   };
 
   const goToPrevious = () => {
     if (currentIndex > 0) {
-      performTransition(() => setCurrentIndex(currentIndex - 1));
+      performTransition(-1, () => setCurrentIndex(currentIndex - 1));
     }
   };
 
-  const performTransition = (callback: () => void) => {
-    contentOpacity.value = withTiming(0, { duration: 200 });
-    contentTranslateY.value = withTiming(30, { duration: 200 });
-    titleOpacity.value = withTiming(0, { duration: 200 });
-    titleScale.value = withTiming(0.9, { duration: 200 });
-    buttonOpacity.value = withTiming(0, { duration: 200 });
-    buttonTranslateY.value = withTiming(40, { duration: 200 });
+  const performTransition = (direction: number, callback: () => void) => {
+    // Quick fade-out in place (no exit slide), then the new block glides in from the travel side.
+    contentOpacity.value = withTiming(0, { duration: DURATION_EXIT, easing: EASE_SOFT });
 
     setTimeout(() => {
       callback();
-      contentOpacity.value = withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) });
-      contentTranslateY.value = withTiming(0, { duration: 500, easing: Easing.out(Easing.cubic) });
-      titleOpacity.value = withDelay(200, withTiming(1, { duration: 600, easing: Easing.out(Easing.cubic) }));
-      titleScale.value = withDelay(200, withSpring(1, { damping: 15, stiffness: 120 }));
-      buttonOpacity.value = withDelay(400, withTiming(1, { duration: 500 }));
-      buttonTranslateY.value = withDelay(400, withSpring(0, { damping: 15, stiffness: 120 }));
-    }, 200);
+      contentTranslateX.value = SLIDE * direction;
+      animateIn();
+    }, DURATION_EXIT);
   };
 
   const handleGetStarted = () => {
@@ -367,177 +322,191 @@ const StartPage: React.FC = () => {
     return { backgroundColor };
   });
 
-  const containerStyle = useAnimatedStyle((): any => ({
-    opacity: containerOpacity.value,
+  const headerStyle = useAnimatedStyle((): any => ({
+    opacity: headerOpacity.value,
+    transform: [{ translateY: headerTranslateY.value }],
   }));
 
   const contentStyle = useAnimatedStyle((): any => ({
     opacity: contentOpacity.value,
-    transform: [{ translateY: contentTranslateY.value }],
+    transform: [{ translateX: contentTranslateX.value }],
   }));
 
-  const headerStyle = useAnimatedStyle((): any => ({
-    opacity: headerOpacity.value,
-  }));
-
-  const titleStyle = useAnimatedStyle((): any => ({
-    opacity: titleOpacity.value,
-    transform: [{ scale: titleScale.value }],
-  }));
-
-  const buttonStyle = useAnimatedStyle((): any => ({
-    opacity: buttonOpacity.value,
-    transform: [{ translateY: buttonTranslateY.value }],
-  }));
-
-  // Effects
+  // Background colour follows the active slide
   useEffect(() => {
-    bgProgress.value = withTiming(currentIndex, { duration: 600, easing: Easing.out(Easing.cubic) });
+    bgProgress.value = withTiming(currentIndex, { duration: DURATION_BG, easing: EASE_OUT });
   }, [currentIndex]);
 
+  // First mount: header settles in, then the content cascade
   useEffect(() => {
-    containerOpacity.value = withTiming(1, { duration: 1000 });
-    headerOpacity.value = withDelay(300, withTiming(1, { duration: 600 }));
-    contentOpacity.value = withDelay(400, withTiming(1, { duration: 700 }));
-    contentTranslateY.value = withDelay(400, withTiming(0, { duration: 700, easing: Easing.out(Easing.cubic) }));
-    titleOpacity.value = withDelay(600, withTiming(1, { duration: 700 }));
-    titleScale.value = withDelay(600, withSpring(1, { damping: 15, stiffness: 120 }));
-    buttonOpacity.value = withDelay(900, withTiming(1, { duration: 600 }));
-    buttonTranslateY.value = withDelay(900, withSpring(0, { damping: 15, stiffness: 120 }));
+    headerOpacity.value = withTiming(1, { duration: DURATION, easing: EASE_OUT });
+    headerTranslateY.value = withTiming(0, { duration: DURATION, easing: EASE_OUT });
+    animateIn();
   }, []);
 
   const currentSlide = onboardingData[currentIndex];
+  const isLastSlide = currentIndex === onboardingData.length - 1;
 
   return (
     <>
       <StatusBar barStyle="light-content" backgroundColor={currentSlide.backgroundColor} />
       <Animated.View style={[{ flex: 1 }, backgroundStyle]}>
 
-        {/* Gradient overlay simulé avec opacité */}
-        <View
-          className="absolute inset-0"
-          style={{
-            backgroundColor: currentSlide.backgroundColor,
-          }}
+        {/* Accent gradient glow from the top */}
+        <LinearGradient
+          colors={currentSlide.gradientColors}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 0.7 }}
+          style={{ position: "absolute", top: 0, left: 0, right: 0, height: "65%" }}
         />
 
-        {/* Radial gradient effect simulation */}
-        <View
-          className="absolute inset-0"
-          style={{
-            backgroundColor: currentSlide.accentColor,
-            opacity: 0.03,
-          }}
+        {/* Bottom depth for legibility */}
+        <LinearGradient
+          colors={["transparent", "rgba(0,0,0,0.55)"]}
+          style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: "55%" }}
         />
-
-        {/* Floating particles for depth */}
-        <FloatingParticle accentColor={currentSlide.accentColor} delay={0} size={12} startX={50} startY={150} />
-        <FloatingParticle accentColor={currentSlide.secondaryColor} delay={300} size={8} startX={300} startY={200} />
-        <FloatingParticle accentColor={currentSlide.accentColor} delay={600} size={6} startX={80} startY={400} />
-        <FloatingParticle accentColor={currentSlide.secondaryColor} delay={900} size={10} startX={280} startY={500} />
 
         <SafeAreaView className="flex-1">
-          <Animated.View style={[{ flex: 1 }, containerStyle]}>
+          {/* Header */}
+          <Animated.View style={[headerStyle]} className="flex-row justify-between items-center px-6 py-5">
+            <HStack className="items-center" space="sm">
+              <Image
+                source={require("@/assets/images/logos/logo.png")}
+                style={{ width: 28, height: 28 }}
+                resizeMode="contain"
+              />
+              <Text className="text-white text-lg font-black tracking-tight">Reats</Text>
+            </HStack>
 
-            {/* Header with glassmorphism */}
-            <Animated.View style={[headerStyle]} className="flex-row justify-between items-center px-6 py-5">
-              <View className="flex-row gap-2">
-                {onboardingData.map((_, index) => (
-                  <View
-                    key={index}
-                    className="h-1.5 rounded-full transition-all duration-300"
-                    style={{
-                      width: index === currentIndex
-? 32
-: 8,
-                      backgroundColor: index === currentIndex
-                        ? currentSlide.accentColor
-                        : "rgba(255,255,255,0.25)"
-                    }}
+            <TouchableOpacity
+              onPress={handleSkip}
+              className="rounded-full px-5 py-2.5"
+              style={{
+                backgroundColor: "rgba(255,255,255,0.1)",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.15)",
+              }}
+            >
+              <Text className="text-white font-bold text-sm">Passer</Text>
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* Content */}
+          <Animated.View style={[{ flex: 1 }, contentStyle]} className="px-6">
+
+            {/* Hero illustration */}
+            <View className="flex-1 items-center justify-center pt-6 pb-2">
+              <PlateHero
+                icon={currentSlide.icon}
+                accentColor={currentSlide.accentColor}
+                secondaryColor={currentSlide.secondaryColor}
+                badges={currentSlide.badges}
+              />
+            </View>
+
+            {/* Text content */}
+            <VStack className="mb-6">
+              <View>
+                <View
+                  className="self-start rounded-full px-3 py-1 mb-4"
+                  style={{
+                    backgroundColor: `${currentSlide.accentColor}26`,
+                    borderWidth: 1,
+                    borderColor: `${currentSlide.accentColor}40`,
+                  }}
+                >
+                  <Text
+                    className="text-xs font-bold tracking-widest uppercase"
+                    style={{ color: currentSlide.secondaryColor }}
+                  >
+                    Étape {currentSlide.id} / {onboardingData.length}
+                  </Text>
+                </View>
+
+                <Heading className="text-4xl font-black text-white mb-4 leading-tight tracking-tight">
+                  {currentSlide.title}
+                </Heading>
+
+                <Text className="text-lg text-white/65 mb-7 leading-relaxed">
+                  {currentSlide.description}
+                </Text>
+              </View>
+
+              {/* Features as glass chips */}
+              <VStack className="mb-2">
+                {currentSlide.features.map((feature, index) => (
+                  <FeatureChip
+                    key={feature}
+                    feature={feature}
+                    delay={STAGGER * (1 + index)}
+                    accentColor={currentSlide.accentColor}
                   />
                 ))}
-              </View>
-
-              <TouchableOpacity
-                onPress={handleSkip}
-                className="rounded-full px-5 py-2.5"
-                style={{
-                  backgroundColor: "rgba(255,255,255,0.12)",
-                  borderWidth: 1,
-                  borderColor: "rgba(255,255,255,0.15)",
-                }}
-              >
-                <Text className="text-white font-bold text-sm">Passer</Text>
-              </TouchableOpacity>
-            </Animated.View>
-
-            {/* Content */}
-            <Animated.View style={[{ flex: 1 }, contentStyle]} className="px-6">
-
-              {/* Illustration with more space */}
-              <View className="flex-1 items-center justify-center pt-8 pb-4">
-                <IconIllustration
-                  icon={currentSlide.icon}
-                  accentColor={currentSlide.accentColor}
-                  secondaryColor={currentSlide.secondaryColor}
-                />
-              </View>
-
-              {/* Text content with better spacing */}
-              <VStack className="mb-8">
-                <Animated.View style={titleStyle}>
-                  <Heading className="text-4xl font-black text-white mb-4 leading-tight tracking-tight">
-                    {currentSlide.title}
-                  </Heading>
-
-                  <Text className="text-lg text-white/70 mb-8 leading-relaxed">
-                    {currentSlide.description}
-                  </Text>
-                </Animated.View>
-
-                {/* Features list with improved design */}
-                <VStack className="mb-2">
-                  {currentSlide.features.map((feature, index) => (
-                    <FeatureDot
-                      key={feature}
-                      feature={feature}
-                      delay={600 + (index * 150)}
-                      accentColor={currentSlide.accentColor}
-                      index={index}
-                    />
-                  ))}
-                </VStack>
               </VStack>
+            </VStack>
 
-              {/* Navigation with modern buttons */}
-              <Animated.View style={buttonStyle}>
-                <VStack className="pb-8 space-y-3">
-                  {currentIndex === onboardingData.length - 1
-? (
-                    <TouchableOpacity
-                      onPress={handleGetStarted}
-                      activeOpacity={0.8}
-                      className="w-full rounded-2xl h-16 shadow-xl items-center justify-center"
-                      style={{
-                        backgroundColor: currentSlide.accentColor,
-                      }}
-                    >
-                      <Text className="text-lg font-black text-white tracking-wide">
-                        Commencer l'aventure
-                      </Text>
-                    </TouchableOpacity>
+            {/* Navigation */}
+            <View>
+              <VStack className="pb-8">
+                {isLastSlide
+                  ? (
+                    <HStack className="gap-3">
+                      <TouchableOpacity
+                        onPress={goToPrevious}
+                        activeOpacity={0.85}
+                        className="flex-1 rounded-2xl h-14 items-center justify-center"
+                        style={{
+                          backgroundColor: "rgba(255,255,255,0.08)",
+                          borderWidth: 1.5,
+                          borderColor: "rgba(255,255,255,0.18)",
+                        }}
+                      >
+                        <Text className="text-white font-bold text-base">
+                          Retour
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        onPress={handleGetStarted}
+                        activeOpacity={0.85}
+                        className="rounded-2xl overflow-hidden h-14"
+                        style={{
+                          flex: 2,
+                          shadowColor: currentSlide.accentColor,
+                          shadowOffset: { width: 0, height: 6 },
+                          shadowOpacity: 0.4,
+                          shadowRadius: 14,
+                          elevation: 10,
+                        }}
+                      >
+                        <LinearGradient
+                          colors={[currentSlide.accentColor, currentSlide.secondaryColor]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+                        />
+                        <View className="flex-1 items-center justify-center">
+                          <Text className="text-base font-black text-white tracking-wide" numberOfLines={1}>
+                            Créer mon compte
+                          </Text>
+                          <View style={{ position: "absolute", right: 16 }}>
+                            <Feather name="arrow-right" size={18} color="#FFFFFF" />
+                          </View>
+                        </View>
+                      </TouchableOpacity>
+                    </HStack>
                   )
-: (
+                  : (
                     <HStack className="gap-3">
                       {currentIndex > 0 && (
                         <TouchableOpacity
                           onPress={goToPrevious}
-                          activeOpacity={0.8}
-                          className="flex-1 rounded-xl h-14 items-center justify-center"
+                          activeOpacity={0.85}
+                          className="flex-1 rounded-2xl h-14 items-center justify-center"
                           style={{
-                            backgroundColor: "rgba(255,255,255,0.1)",
+                            backgroundColor: "rgba(255,255,255,0.08)",
                             borderWidth: 1.5,
-                            borderColor: "rgba(255,255,255,0.2)",
+                            borderColor: "rgba(255,255,255,0.18)",
                           }}
                         >
                           <Text className="text-white font-bold text-base">
@@ -548,35 +517,46 @@ const StartPage: React.FC = () => {
 
                       <TouchableOpacity
                         onPress={goToNext}
-                        activeOpacity={0.8}
-                        className="flex-1 rounded-xl h-14 shadow-lg items-center justify-center"
+                        activeOpacity={0.85}
+                        className="flex-1 rounded-2xl overflow-hidden h-14"
                         style={{
-                          backgroundColor: currentSlide.accentColor,
+                          shadowColor: currentSlide.accentColor,
+                          shadowOffset: { width: 0, height: 6 },
+                          shadowOpacity: 0.35,
+                          shadowRadius: 12,
+                          elevation: 8,
                         }}
                       >
-                        <Text className="text-white text-base">
-                          Continuer
-                        </Text>
+                        <LinearGradient
+                          colors={[currentSlide.accentColor, currentSlide.secondaryColor]}
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+                        />
+                        <View className="flex-1 items-center justify-center">
+                          <Text className="text-white font-bold text-base">
+                            Continuer
+                          </Text>
+                          <View style={{ position: "absolute", right: 16 }}>
+                            <Feather name="arrow-right" size={18} color="#FFFFFF" />
+                          </View>
+                        </View>
                       </TouchableOpacity>
                     </HStack>
                   )}
 
-                  {/* Improved pagination */}
-                  <View className="items-center mt-6">
-                    <View
-                      className="px-4 py-2 rounded-full"
-                      style={{
-                        backgroundColor: "rgba(255,255,255,0.08)",
-                      }}
-                    >
-                      <Text className="text-white/50 text-sm font-bold tracking-wider">
-                        {currentIndex + 1} / {onboardingData.length}
-                      </Text>
-                    </View>
-                  </View>
-                </VStack>
-              </Animated.View>
-            </Animated.View>
+                {/* Progress dots */}
+                <HStack className="justify-center gap-2 mt-6">
+                  {onboardingData.map((_, index) => (
+                    <ProgressDot
+                      key={index}
+                      active={index === currentIndex}
+                      color={currentSlide.accentColor}
+                    />
+                  ))}
+                </HStack>
+              </VStack>
+            </View>
           </Animated.View>
         </SafeAreaView>
       </Animated.View>
