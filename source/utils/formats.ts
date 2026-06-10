@@ -11,6 +11,21 @@ import {
     completeInternationalNumber: string | null;
   };
 
+  export const toE164 = (
+    phoneNumber: string,
+    countryCode: string,
+  ): string | null => {
+    try {
+      const parsed = parsePhoneNumberFromString(
+        phoneNumber,
+        countryCode as CountryCode,
+      );
+      return parsed?.number ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   export const formatPhoneNumber = (
     phoneNumber: string,
     countryCode: CountryCode,

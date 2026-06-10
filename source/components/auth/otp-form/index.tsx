@@ -1,4 +1,3 @@
-
 import { Button, ButtonText } from "@/components/ui/button";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
@@ -7,21 +6,46 @@ import { VStack } from "@/components/ui/vstack";
 import { StackNavigation } from "@/types/navigation";
 import { Feather } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
-import { useAuth } from "@/context/AuthContext";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Keyboard, Pressable, SafeAreaView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { OtpInput } from "react-native-otp-entry";
-import Animated, { FadeIn, SlideInRight, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, {
+  SlideInRight,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+import {
+  useGetTokenMutation,
+  useResendOtpMutation,
+  useSendAuthOtpMutation,
+  useVerifyOtpMutation,
+} from "@/store/api/authApi";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { clearError } from "@/store/slices/auth";
 
-// Types
 type VerificationStatus = null | "success" | "error";
 type ResendStatus = "idle" | "sending" | "sent" | "failed";
 
-const RESEND_TIMEOUT: number = 60; // 60 seconds for resend timeout
+const RESEND_TIMEOUT = 60;
 
 const OTPForm = () => {
     const navigation = useNavigation<StackNavigation>();
-    const { login } = useAuth();
+    const dispatch = useAppDispatch();
+    const { otpPhone, authFlow } = useAppSelector((state) => state.auth);
+
+    const [verifyOtp] = useVerifyOtpMutation();
+    const [getToken] = useGetTokenMutation();
+    const [sendAuthOtp] = useSendAuthOtpMutation();
+    const [resendOtp] = useResendOtpMutation();
+
     const [otp, setOtp] = useState<string>("");
     const [timeLeft, setTimeLeft] = useState<number>(RESEND_TIMEOUT);
     const [isVerifying, setIsVerifying] = useState<boolean>(false);
@@ -29,56 +53,51 @@ const OTPForm = () => {
     const [verificationStatus, setVerificationStatus] = useState<VerificationStatus>(null);
     const [resendStatus, setResendStatus] = useState<ResendStatus>("idle");
 
-    const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const buttonScale = useSharedValue<number>(1);
 
-    // Start the countdown timer when component mounts
-    useEffect(() => {
-        startTimer();
-
-        return () => {
-            if (timerRef.current) clearInterval(timerRef.current);
-        };
-    }, []);
-
-    // Animation style for the confirm button
-    const buttonAnimatedStyle = useAnimatedStyle(() => {
-        return {
-            transform: [{ scale: buttonScale.value }],
-        };
-    });
-
-    const startTimer = (): void => {
-        if (timerRef.current) clearInterval(timerRef.current);
+    const startTimer = useCallback((): void => {
+        if (timerRef.current) {
+            clearInterval(timerRef.current);
+        }
 
         setTimeLeft(RESEND_TIMEOUT);
         timerRef.current = setInterval(() => {
             setTimeLeft((prevTime) => {
                 if (prevTime <= 1) {
-                    if (timerRef.current) clearInterval(timerRef.current);
+                    if (timerRef.current) {
+                        clearInterval(timerRef.current);
+                    }
                     return 0;
                 }
                 return prevTime - 1;
             });
         }, 1000);
-    };
+    }, []);
+
+    useEffect(() => {
+        startTimer();
+
+        return () => {
+            if (timerRef.current) {
+                clearInterval(timerRef.current);
+            }
+        };
+    }, [startTimer]);
+
+    const buttonAnimatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: buttonScale.value }],
+    }));
 
     const handleOtpChange = useCallback(
         (text: string): void => {
             setOtp(text);
-            // Reset verification status when user modifies the OTP
             if (verificationStatus) {
                 setVerificationStatus(null);
             }
         },
-        [verificationStatus]
+        [verificationStatus],
     );
-
-    const handleOtpFilled = useCallback((text: string): void => {
-        console.log(`OTP is ${text}`);
-        // Auto-verify when all digits are filled (optional)
-        // handleVerify();
-    }, []);
 
     const formatTime = useCallback((seconds: number): string => {
         const mins = Math.floor(seconds / 60);
@@ -87,77 +106,60 @@ const OTPForm = () => {
     }, []);
 
     const handleResendOtp = async (): Promise<void> => {
-        if (timeLeft > 0 || isResending || verificationStatus === "success") return;
+        if (timeLeft > 0 || isResending || verificationStatus === "success" || !otpPhone) {
+            return;
+        }
 
         Keyboard.dismiss();
+        dispatch(clearError());
         setIsResending(true);
         setResendStatus("sending");
 
         try {
-            // Simulate API call
-            await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+            if (authFlow === "login") {
+                await sendAuthOtp({ phone: otpPhone }).unwrap();
+            } else {
+                await resendOtp({ phone: otpPhone }).unwrap();
+            }
 
-            // Start the timer again
             startTimer();
-
-            // Clear the current OTP
             setOtp("");
-
-            // Show success toast or feedback here
             setResendStatus("sent");
-
-            // Reset status after a delay
-            setTimeout(() => {
-                setResendStatus("idle");
-            }, 3000);
-        } catch (error) {
-            console.error("Failed to resend OTP:", error);
+            setTimeout(() => setResendStatus("idle"), 3000);
+        } catch {
             setResendStatus("failed");
-
-            // Reset status after a delay
-            setTimeout(() => {
-                setResendStatus("idle");
-            }, 3000);
+            setTimeout(() => setResendStatus("idle"), 3000);
         } finally {
             setIsResending(false);
         }
     };
 
     const handleVerify = async (): Promise<void> => {
-        if (otp.length !== 6 || isVerifying) return;
+        if (otp.length !== 6 || isVerifying || !otpPhone) {
+            return;
+        }
 
         Keyboard.dismiss();
+        dispatch(clearError());
         setIsVerifying(true);
 
-        // Button press animation
         buttonScale.value = withSpring(0.95, {}, () => {
             buttonScale.value = withSpring(1);
         });
 
         try {
-            // Simulate API verification
-            await new Promise<void>((resolve) => setTimeout(resolve, 1500));
-
-            // For demo, we'll simulate success if OTP is "123456"
-            if (otp === "123456") {
-                setVerificationStatus("success");
-                // Update the authentication state
-                setTimeout(() => {
-                    login();
-                }, 1000);
-            } else {
-                setVerificationStatus("error");
-            }
-        } catch (error) {
-            console.error("OTP verification failed:", error);
+            await verifyOtp({ phone: otpPhone, otp }).unwrap();
+            await getToken({ phone: otpPhone }).unwrap();
+            setVerificationStatus("success");
+        } catch {
             setVerificationStatus("error");
         } finally {
             setIsVerifying(false);
         }
     };
 
-    // Determine if the confirm button should be enabled
-    const isConfirmEnabled: boolean = otp.length === 6 && !isVerifying && verificationStatus !== "success";
+    const isConfirmEnabled: boolean =
+        otp.length === 6 && !isVerifying && verificationStatus !== "success";
 
     return (
         <ThemedView className="pt-8 flex-1 bg-white rounded-t-3xl">
@@ -166,9 +168,12 @@ const OTPForm = () => {
                     {/* Progress indicator */}
                     <HStack className="justify-center space-x-2 mb-4">
                         {[1, 2, 3].map((step) => (
-                            <View key={`step-${step}`} className={`h-1 rounded-full ${step === 2
-                                ? "bg-primary-500 w-16"
-                                : "bg-gray-200 w-8"}`} />
+                            <View
+                                key={`step-${step}`}
+                                className={`h-1 rounded-full ${step === 2
+                                    ? "bg-primary-500 w-16"
+                                    : "bg-gray-200 w-8"}`}
+                            />
                         ))}
                     </HStack>
 
@@ -191,12 +196,11 @@ const OTPForm = () => {
                         secureTextEntry={false}
                         focusStickBlinkingDuration={500}
                         onTextChange={handleOtpChange}
-                        onFilled={handleOtpFilled}
                         textInputProps={{
                             accessibilityLabel: "Code de vérification",
                         }}
                         textProps={{
-                            accessibilityRole: "text" as any,
+                            accessibilityRole: "text" as const,
                             accessibilityLabel: "Chiffre du code",
                             allowFontScaling: false,
                         }}
@@ -215,14 +219,18 @@ const OTPForm = () => {
                     {verificationStatus && (
                         <Animated.View entering={SlideInRight.duration(400)} className="items-center">
                             <HStack className="items-center my-2" space="xs">
-                                <Feather name={verificationStatus === "success"
-                                    ? "check-circle"
-                                    : "alert-circle"} size={20} color={verificationStatus === "success"
+                                <Feather
+                                    name={verificationStatus === "success"
+                                        ? "check-circle"
+                                        : "alert-circle"}
+                                    size={20}
+                                    color={verificationStatus === "success"
                                         ? "#10B981"
-                                        : "#EF4444"} />
-                                <Text className={`${verificationStatus === "success"
+                                        : "#EF4444"}
+                                />
+                                <Text className={verificationStatus === "success"
                                     ? "text-green-600"
-                                    : "text-red-500"}`}>{verificationStatus === "success"
+                                    : "text-red-500"}>{verificationStatus === "success"
                                         ? "Code vérifié avec succès"
                                         : "Code incorrect, veuillez réessayer"}</Text>
                             </HStack>
@@ -243,7 +251,7 @@ const OTPForm = () => {
                         <Animated.View entering={SlideInRight.duration(400)} className="items-center my-1">
                             <HStack className="items-center" space="xs">
                                 <Feather name="alert-circle" size={16} color="#EF4444" />
-                                <Text className="text-red-500 text-sm">Échec de l'envoi, réessayez plus tard</Text>
+                                <Text className="text-red-500 text-sm">Échec de l&apos;envoi, réessayez plus tard</Text>
                             </HStack>
                         </Animated.View>
                     )}
@@ -252,9 +260,13 @@ const OTPForm = () => {
                     <Text style={styles.subText}>Un code a été envoyé à votre téléphone</Text>
 
                     {/* Resend Timer */}
-                    <Pressable onPress={handleResendOtp} disabled={timeLeft > 0 || isResending || verificationStatus === "success"} className={`items-center py-2 ${timeLeft === 0
-                        ? "opacity-100"
-                        : "opacity-70"}`}>
+                    <Pressable
+                        onPress={handleResendOtp}
+                        disabled={timeLeft > 0 || isResending || verificationStatus === "success"}
+                        className={`items-center py-2 ${timeLeft === 0
+                            ? "opacity-100"
+                            : "opacity-70"}`}
+                    >
                         {isResending
                             ? (
                                 <HStack space="sm" className="items-center">
@@ -277,9 +289,14 @@ const OTPForm = () => {
 
                     {/* Confirm Button */}
                     <Animated.View style={[{ width: "100%" }, buttonAnimatedStyle]}>
-                        <Button size="xl" className={`my-4 w-full rounded-full ${!isConfirmEnabled
-                            ? "opacity-70"
-                            : ""}`} onPress={handleVerify} disabled={!isConfirmEnabled}>
+                        <Button
+                            size="xl"
+                            className={`my-4 w-full rounded-full ${!isConfirmEnabled
+                                ? "opacity-70"
+                                : ""}`}
+                            onPress={handleVerify}
+                            disabled={!isConfirmEnabled}
+                        >
                             {isVerifying
                                 ? <ActivityIndicator size="small" color="white" />
                                 : <ButtonText size="lg">Vérifier</ButtonText>}
@@ -288,7 +305,7 @@ const OTPForm = () => {
 
                     {/* Back link */}
                     <View className="flex-row justify-center mt-2">
-                        <Text className="text-base text-gray-500">Vous n'avez pas reçu de code ? </Text>
+                        <Text className="text-base text-gray-500">Vous n&apos;avez pas reçu de code ? </Text>
                         <TouchableOpacity onPress={() => navigation.goBack()}>
                             <Text className="text-base text-primary-500 font-bold">Retour</Text>
                         </TouchableOpacity>
@@ -299,7 +316,6 @@ const OTPForm = () => {
                 </VStack>
             </Pressable>
         </ThemedView>
-
     );
 };
 
