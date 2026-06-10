@@ -22,9 +22,11 @@ import {
   Montserrat_900Black_Italic,
 } from "@expo-google-fonts/montserrat";
 
+import { Provider } from "react-redux";
+
 import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
 import RootNavigator from "@/navigation/root-navigator";
-import { AuthProvider } from "@/context/AuthContext";
+import { store } from "@/store";
 import "@/global.css";
 
 // Keep the splash screen visible while we fetch resources
@@ -66,11 +68,11 @@ const App: FC = () => {
   }
 
   return (
-    <GluestackUIProvider mode="light">
-      <AuthProvider>
+    <Provider store={store}>
+      <GluestackUIProvider mode="light">
         <RootNavigator />
-      </AuthProvider>
-    </GluestackUIProvider>
+      </GluestackUIProvider>
+    </Provider>
   );
 };
 
