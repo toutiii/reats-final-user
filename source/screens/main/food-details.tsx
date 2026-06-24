@@ -1,31 +1,29 @@
-import React, { useState } from "react";
-import {
-  ScrollView,
-  View,
-  TouchableOpacity,
-  SafeAreaView,
-  Image,
-} from "react-native";
-import {
-  ChevronLeft,
-  Heart,
-  Star,
-  Truck,
-  Clock,
-  Minus,
-  Plus,
-} from "lucide-react-native";
+import React, { useEffect, useState } from "react";
+import { View } from "react-native";
+import Animated, {
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  interpolate,
+  Extrapolation,
+  withSequence,
+  withTiming,
+  withSpring,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ChevronLeft, Heart, Star, Truck, Clock, Minus, Plus } from "lucide-react-native";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { Heading } from "@/components/ui/heading";
-import { Button, ButtonText } from "@/components/ui/button";
+import FoodImage from "@/components/common/food-image";
+import PressableScale from "@/components/common/pressable-scale";
+import { enter, Springs } from "@/constants/motion";
 import { productDetails } from "@/mocks/products";
 import { Ingredient, ProductSize } from "@/types/product";
 
-// Types
 type TabsParamList = {
   Home: undefined;
   Cart: { paddingBottom: boolean };
@@ -47,287 +45,277 @@ type FoodDetailsScreenNavigationProp = StackNavigationProp<
   "FoodDetails"
 >;
 
+const HERO_HEIGHT = 360;
+
 const FoodDetailsScreen: React.FC = () => {
   const navigation = useNavigation<FoodDetailsScreenNavigationProp>();
+  const insets = useSafeAreaInsets();
   const [quantity, setQuantity] = useState<number>(2);
   const [isFavorite, setIsFavorite] = useState<boolean>(false);
   const [selectedSizeId, setSelectedSizeId] = useState<string>("14");
 
-  const handleQuantityChange = (change: number): void => {
-    setQuantity(prev => Math.max(1, prev + change));
-  };
+  const scrollY = useSharedValue(0);
+  const scrollHandler = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
 
-  const handleSizeSelect = (sizeId: string): void => {
-    setSelectedSizeId(sizeId);
-  };
+  const heroStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateY: interpolate(
+          scrollY.value,
+          [-HERO_HEIGHT, 0, HERO_HEIGHT],
+          [-HERO_HEIGHT / 2, 0, HERO_HEIGHT * 0.4],
+          Extrapolation.CLAMP
+        ),
+      },
+      {
+        scale: interpolate(scrollY.value, [-HERO_HEIGHT, 0], [2, 1], Extrapolation.CLAMP),
+      },
+    ],
+  }));
 
-  const handleFavoriteToggle = (): void => {
-    setIsFavorite(!isFavorite);
-  };
+  // Pop du prix au changement de quantité / taille
+  const pricePulse = useSharedValue(1);
+  useEffect(() => {
+    pricePulse.value = withSequence(
+      withTiming(1.12, { duration: 110 }),
+      withSpring(1, Springs.bouncy)
+    );
+  }, [quantity, selectedSizeId]);
+  const priceStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pricePulse.value }],
+  }));
 
-  const handleAddToCart = (): void => {
-    console.log("Add to cart:", {
-      productId: productDetails.id,
-      quantity,
-      selectedSize: selectedSizeId,
-      totalPrice: productDetails.basePrice * quantity,
-    });
-    navigation.navigate("Cart", { paddingBottom: true });
-  };
+  // Pop du cœur favori
+  const heartScale = useSharedValue(1);
+  const heartStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: heartScale.value }],
+  }));
 
-  const SizeOption: React.FC<{ size: ProductSize }> = ({ size }) => (
-    <TouchableOpacity
-      className={`px-5 py-2.5 rounded-2xl border-2 transition-all duration-200 ${selectedSizeId === size.id
-          ? "bg-orange-500 border-orange-500 shadow-sm shadow-orange-500/25"
-          : "bg-white border-gray-200 shadow-xs"
+  const handleQuantityChange = (change: number) =>
+    setQuantity((prev) => Math.max(1, prev + change));
+  const handleSizeSelect = (sizeId: string) => setSelectedSizeId(sizeId);
+  const handleFavoriteToggle = () => {
+    heartScale.value = withSequence(
+      withTiming(1.3, { duration: 120 }),
+      withSpring(1, Springs.bouncy)
+    );
+    setIsFavorite((v) => !v);
+  };
+  const handleAddToCart = () => navigation.navigate("Cart", { paddingBottom: true });
+
+  const SizeOption: React.FC<{ size: ProductSize }> = ({ size }) => {
+    const active = selectedSizeId === size.id;
+    return (
+      <PressableScale
+        scaleTo={0.94}
+        className={`px-5 py-3 rounded-2xl ${
+          active ? "bg-orange-500" : "bg-gray-100"
         }`}
-      onPress={() => handleSizeSelect(size.id)}
-      activeOpacity={0.85}
-      style={selectedSizeId === size.id
-? {
-        elevation: 4,
-        shadowColor: "#f97316",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 8,
-      }
-: {}}
-    >
-      <Text
-        className={`text-base font-semibold ${selectedSizeId === size.id
-? "text-white"
-: "text-gray-700"
-          }`}
+        onPress={() => handleSizeSelect(size.id)}
       >
-        {size.label}
-      </Text>
-    </TouchableOpacity>
-  );
+        <Text
+          className={`text-[15px] font-bold ${
+            active ? "text-white" : "text-gray-600"
+          }`}
+        >
+          {size.label}
+        </Text>
+      </PressableScale>
+    );
+  };
 
   const IngredientIcon: React.FC<{ ingredient: Ingredient }> = ({ ingredient }) => (
-    <TouchableOpacity
-      className="w-14 h-14 bg-orange-50 rounded-2xl items-center justify-center border border-orange-100 shadow-xs active:scale-95"
-      activeOpacity={0.8}
-    >
+    <View className="w-14 h-14 bg-orange-50 rounded-2xl items-center justify-center">
       <Text className="text-2xl leading-none">{ingredient.icon}</Text>
-    </TouchableOpacity>
+    </View>
   );
 
-
   return (
-    <View className="flex-1 bg-white">
-      {/* Floating Header Controls */}
-      <View className="absolute top-24 left-0 right-0 px-6 z-50">
+    <View className="flex-1 bg-gray-50">
+      {/* Contrôles flottants */}
+      <View style={{ top: insets.top + 6 }} className="absolute left-0 right-0 px-5 z-50">
         <HStack className="items-center justify-between">
-          <TouchableOpacity
-            className="w-11 h-11 bg-white/95 backdrop-blur-xl rounded-2xl items-center justify-center shadow-xl border border-white/20 active:scale-95"
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.85}
+          <PressableScale
+            scaleTo={0.9}
+            className="w-11 h-11 bg-white rounded-full items-center justify-center"
             style={{
               shadowColor: "#000",
               shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.15,
-              shadowRadius: 12,
+              shadowOpacity: 0.18,
+              shadowRadius: 10,
+              elevation: 5,
             }}
+            onPress={() => navigation.goBack()}
           >
-            <ChevronLeft size={22} color="#1f2937" strokeWidth={2.5} />
-          </TouchableOpacity>
+            <ChevronLeft size={22} color="#1f2937" strokeWidth={2.6} />
+          </PressableScale>
 
-          <TouchableOpacity
-            className="w-11 h-11 bg-white/95 backdrop-blur-xl rounded-2xl items-center justify-center shadow-xl border border-white/20 active:scale-95"
-            onPress={handleFavoriteToggle}
-            activeOpacity={0.85}
+          <PressableScale
+            scaleTo={0.9}
+            className="w-11 h-11 bg-white rounded-full items-center justify-center"
             style={{
-              shadowColor: isFavorite
-? "#ef4444"
-: "#000",
+              shadowColor: isFavorite ? "#ef4444" : "#000",
               shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: isFavorite
-? 0.25
-: 0.15,
-              shadowRadius: 12,
+              shadowOpacity: isFavorite ? 0.25 : 0.18,
+              shadowRadius: 10,
+              elevation: 5,
             }}
+            onPress={handleFavoriteToggle}
           >
-            <Heart
-              size={20}
-              color={isFavorite
-? "#ef4444"
-: "#6b7280"}
-              fill={isFavorite
-? "#ef4444"
-: "transparent"}
-              strokeWidth={2.5}
-            />
-          </TouchableOpacity>
+            <Animated.View style={heartStyle}>
+              <Heart
+                size={20}
+                color={isFavorite ? "#ef4444" : "#6b7280"}
+                fill={isFavorite ? "#ef4444" : "transparent"}
+                strokeWidth={2.5}
+              />
+            </Animated.View>
+          </PressableScale>
         </HStack>
       </View>
 
-      <ScrollView
-        className="flex-1 mb-8"
+      <Animated.ScrollView
+        className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 140 }}
-        bounces={true}
+        scrollEventThrottle={16}
+        onScroll={scrollHandler}
+        contentContainerStyle={{ paddingBottom: 160 }}
       >
-        {/* Hero Image Section*/}
-        <View className="relative">
-          <View className="h-96 bg-gray-200 overflow-hidden rounded-b-3xl">
-            <Image
-              source={{
-                uri: "https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=200&h=150&fit=crop"
-              }}
-              className="w-full h-full flex-1"
-              resizeMode="cover"
-            />
+        {/* Hero parallax */}
+        <Animated.View style={[heroStyle]}>
+          <FoodImage
+            uri="https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=800&h=700&fit=crop"
+            style={{ height: HERO_HEIGHT }}
+            className="w-full"
+            gradient
+            gradientOpacity={0.25}
+          />
+        </Animated.View>
 
-            {/* Subtle Overlay */}
-            <View className="absolute inset-0 bg-gradient-to-t from-black/15 via-transparent to-transparent" />
-          </View>
-        </View>
+        {/* Feuille de contenu */}
+        <View className="bg-gray-50 rounded-t-3xl -mt-7 pt-7 px-5">
+          <View className="w-10 h-1 rounded-full bg-gray-200 self-center mb-5" />
 
-        {/* Product Info Section */}
-        <View className="px-6 pt-4 pb-2">
-          {/* Product Title */}
-          <Heading className="text-gray-900 text-3xl font-bold mb-3 leading-tight tracking-tight">
-            {productDetails.name}
-          </Heading>
+          <Animated.View entering={enter(0)}>
+            <Heading className="text-gray-900 text-[28px] font-extrabold mb-2 leading-9 tracking-tight">
+              {productDetails.name}
+            </Heading>
 
-          {/* Restaurant Info with Enhanced Visual */}
-          <HStack className="items-center mb-7">
-            <View className="w-1.5 h-1.5 bg-orange-500 rounded-full mr-3" />
-            <Text className="text-orange-600 text-base font-semibold tracking-wide">
-              {productDetails.restaurant}
-            </Text>
-          </HStack>
+            <HStack className="items-center mb-5">
+              <View className="w-1.5 h-1.5 bg-orange-500 rounded-full mr-2" />
+              <Text className="text-orange-600 text-[14px] font-bold">
+                {productDetails.restaurant}
+              </Text>
+            </HStack>
 
-          {/* Enhanced Rating and Delivery Info */}
-          <HStack className="items-center justify-between mb-8">
-            <HStack className="items-center gap-4">
-              {/* Rating Badge */}
-              <View className="bg-amber-50 rounded-xl px-3 py-2 border border-amber-100">
-                <HStack className="items-center">
-                  <Star size={14} color="#f59e0b" fill="#f59e0b" strokeWidth={0} />
-                  <Text className="text-amber-700 text-sm font-bold ml-1.5">
-                    {productDetails.rating}
-                  </Text>
-                </HStack>
+            <HStack className="items-center gap-2.5 mb-6">
+              <View className="bg-amber-50 rounded-xl px-3 py-2 flex-row items-center">
+                <Star size={14} color="#f59e0b" fill="#f59e0b" strokeWidth={0} />
+                <Text className="text-amber-700 text-[13px] font-bold ml-1.5">
+                  {productDetails.rating}
+                </Text>
               </View>
-
-              {/* Delivery Badge */}
-              <View className="bg-emerald-50 rounded-xl px-3 py-2 border border-emerald-100">
-                <HStack className="items-center">
-                  <Truck size={14} color="#10b981" strokeWidth={2} />
-                  <Text className="text-emerald-700 text-sm font-bold ml-1.5">
-                    {productDetails.deliveryInfo}
-                  </Text>
-                </HStack>
+              <View className="bg-emerald-50 rounded-xl px-3 py-2 flex-row items-center">
+                <Truck size={14} color="#10b981" strokeWidth={2} />
+                <Text className="text-emerald-700 text-[13px] font-bold ml-1.5">
+                  {productDetails.deliveryInfo}
+                </Text>
               </View>
-
-              {/* Time Badge */}
-              <View className="bg-gray-50 rounded-xl px-3 py-2 border border-gray-100">
-                <HStack className="items-center">
-                  <Clock size={14} color="#6b7280" strokeWidth={2} />
-                  <Text className="text-gray-700 text-sm font-bold ml-1.5">
-                    {productDetails.deliveryTime}
-                  </Text>
-                </HStack>
+              <View className="bg-gray-100 rounded-xl px-3 py-2 flex-row items-center">
+                <Clock size={14} color="#6b7280" strokeWidth={2} />
+                <Text className="text-gray-700 text-[13px] font-bold ml-1.5">
+                  {productDetails.deliveryTime}
+                </Text>
               </View>
             </HStack>
-          </HStack>
 
-          {/* Enhanced Description */}
-          <Text className="text-gray-600 text-md font-medium leading-relaxed mb-8 tracking-wide">
-            {productDetails.description}
-          </Text>
-
-          {/* Refined Size Selection */}
-          <View className="mb-8">
-            <Text className="text-gray-900 text-lg font-bold mb-5 tracking-wide uppercase">
-              Size:
+            <Text className="text-gray-500 text-[14px] font-medium leading-6 mb-7">
+              {productDetails.description}
             </Text>
-            <HStack className="gap-3">
+          </Animated.View>
+
+          <Animated.View entering={enter(1)} className="mb-7">
+            <Text className="text-gray-900 text-[13px] font-extrabold mb-3 tracking-wider uppercase">
+              Taille
+            </Text>
+            <HStack className="gap-2.5">
               {productDetails.sizes.map((size) => (
                 <SizeOption key={size.id} size={size} />
               ))}
             </HStack>
-          </View>
+          </Animated.View>
 
-          {/* Enhanced Ingredients Section */}
-          <View className="mb-8">
-            <Text className="text-gray-900 text-lg font-bold mb-5 tracking-wide uppercase">
-              Ingredients
+          <Animated.View entering={enter(2)} className="mb-2">
+            <Text className="text-gray-900 text-[13px] font-extrabold mb-3 tracking-wider uppercase">
+              Ingrédients
             </Text>
-            <HStack className="gap-3 flex-wrap">
+            <HStack className="gap-2.5 flex-wrap">
               {productDetails.ingredients.map((ingredient) => (
                 <IngredientIcon key={ingredient.id} ingredient={ingredient} />
               ))}
             </HStack>
-          </View>
+          </Animated.View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
-      {/* Bottom Fixed Section */}
-      <View className="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-gray-100/80">
-        <View className="px-6 py-6">
-          <HStack className="items-center justify-between mb-6">
-            {/* Dynamic Price Display */}
-            <VStack>
-              <Text className="text-gray-500 text-xs font-semibold uppercase tracking-wider mb-1">
-                Total Price
-              </Text>
-              <Heading className="text-gray-900 text-3xl font-black tracking-tighter">
+      {/* Barre d'ajout sticky */}
+      <View
+        style={{ paddingBottom: insets.bottom + 12 }}
+        className="absolute bottom-0 left-0 right-0 bg-white/95 border-t border-gray-100 px-5 pt-4"
+      >
+        <HStack className="items-center justify-between mb-4">
+          <VStack>
+            <Text className="text-gray-400 text-[11px] font-bold uppercase tracking-wider mb-0.5">
+              Total
+            </Text>
+            <Animated.View style={priceStyle}>
+              <Heading className="text-gray-900 text-[28px] font-extrabold tracking-tight">
                 ${productDetails.basePrice * quantity}
               </Heading>
-            </VStack>
+            </Animated.View>
+          </VStack>
 
-            {/* Quantity Control */}
-            <View className="bg-gray-900 rounded-2xl p-1.5 shadow-lg">
-              <HStack className="items-center gap-2">
-                <TouchableOpacity
-                  className="w-10 h-10 items-center justify-center rounded-xl bg-gray-800 active:scale-95 active:bg-gray-700"
-                  onPress={() => handleQuantityChange(-1)}
-                  activeOpacity={0.8}
-                >
-                  <Minus size={16} color="#FFFFFF" strokeWidth={3} />
-                </TouchableOpacity>
+          <View className="bg-gray-900 rounded-2xl p-1.5">
+            <HStack className="items-center">
+              <PressableScale
+                scaleTo={0.85}
+                className="w-9 h-9 items-center justify-center rounded-xl bg-gray-800"
+                onPress={() => handleQuantityChange(-1)}
+              >
+                <Minus size={16} color="#FFFFFF" strokeWidth={3} />
+              </PressableScale>
+              <Text className="text-white text-[17px] font-extrabold w-10 text-center">
+                {quantity}
+              </Text>
+              <PressableScale
+                scaleTo={0.85}
+                className="w-9 h-9 items-center justify-center rounded-xl bg-gray-800"
+                onPress={() => handleQuantityChange(1)}
+              >
+                <Plus size={16} color="#FFFFFF" strokeWidth={3} />
+              </PressableScale>
+            </HStack>
+          </View>
+        </HStack>
 
-                <View className="px-4">
-                  <Text className="text-white text-lg font-black min-w-4 text-center">
-                    {quantity}
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  className="w-10 h-10 items-center justify-center rounded-xl bg-gray-800 active:scale-95 active:bg-gray-700"
-                  onPress={() => handleQuantityChange(1)}
-                  activeOpacity={0.8}
-                >
-                  <Plus size={16} color="#FFFFFF" strokeWidth={3} />
-                </TouchableOpacity>
-              </HStack>
-            </View>
-          </HStack>
-
-          {/* Add to Cart Button */}
-          <Button
-            className="rounded-2xl shadow-xl active:scale-[0.98] border border-orange-400"
-            onPress={handleAddToCart}
-            size="xl"
-            style={{
-              shadowColor: "#f97316",
-              shadowOffset: { width: 0, height: 6 },
-              shadowOpacity: 0.3,
-              shadowRadius: 16,
-              elevation: 8,
-            }}
-          >
-            <ButtonText className="text-white text-lg font-black text-center tracking-widest uppercase">
-              Add to Cart
-            </ButtonText>
-          </Button>
-        </View>
-
-        {/* Safe Area Bottom Padding */}
-        <View className="h-8 bg-white/95" />
+        <PressableScale
+          scaleTo={0.97}
+          className="h-14 bg-orange-500 rounded-2xl items-center justify-center"
+          style={{
+            shadowColor: "#FF7622",
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: 0.35,
+            shadowRadius: 14,
+            elevation: 8,
+          }}
+          onPress={handleAddToCart}
+        >
+          <Text className="text-white text-[16px] font-extrabold tracking-tight">
+            Ajouter au panier
+          </Text>
+        </PressableScale>
       </View>
     </View>
   );
