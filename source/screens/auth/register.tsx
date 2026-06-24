@@ -30,7 +30,7 @@ const RegisterScreen = () => {
           {/* Circle Effect - Positioned at left */}
           <Animated.View
             className="absolute top-8 -left-12 w-72 h-72 opacity-50"
-            entering={SlideInLeft.delay(200).duration(1500)}
+            entering={SlideInLeft.delay(0).duration(700)}
           >
             <CircleEffect />
           </Animated.View>
@@ -38,7 +38,7 @@ const RegisterScreen = () => {
           {/* Path Effect - Positioned at right */}
           <Animated.View
             className="absolute top-16 -right-8 w-64 h-64 opacity-40"
-            entering={SlideInRight.delay(400).duration(1200)}
+            entering={SlideInRight.delay(120).duration(700)}
           >
             <PathEffect />
           </Animated.View>
@@ -55,7 +55,6 @@ const RegisterScreen = () => {
           <View className="flex-1 pt-24">
             {/* Reusable Auth Header */}
             <AuthHeader
-              category="Authentification"
               title="Créer un compte"
               description="Accédez à tous vos services de livraison en un seul endroit"
               showSeparator={true}
@@ -64,7 +63,7 @@ const RegisterScreen = () => {
 
             {/* Login Form Section */}
             <Animated.View
-              entering={FadeInUp.delay(2200).duration(800)}
+              entering={FadeInUp.delay(420).duration(450)}
               className="flex-1 relative z-10"
             >
               <RegisterForm />

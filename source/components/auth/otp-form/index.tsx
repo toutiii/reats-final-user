@@ -20,7 +20,7 @@ import Animated, {
   SlideInRight,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import {
   useGetTokenMutation,
@@ -143,8 +143,8 @@ const OTPForm = () => {
         dispatch(clearError());
         setIsVerifying(true);
 
-        buttonScale.value = withSpring(0.95, {}, () => {
-            buttonScale.value = withSpring(1);
+        buttonScale.value = withTiming(0.95, { duration: 100 }, () => {
+            buttonScale.value = withTiming(1, { duration: 100 });
         });
 
         try {
@@ -165,18 +165,6 @@ const OTPForm = () => {
         <ThemedView className="pt-8 flex-1 bg-white rounded-t-3xl">
             <Pressable style={{ flex: 1 }} onPress={() => Keyboard.dismiss()}>
                 <VStack className="flex-1 px-6" space="xl">
-                    {/* Progress indicator */}
-                    <HStack className="justify-center space-x-2 mb-4">
-                        {[1, 2, 3].map((step) => (
-                            <View
-                                key={`step-${step}`}
-                                className={`h-1 rounded-full ${step === 2
-                                    ? "bg-primary-500 w-16"
-                                    : "bg-gray-200 w-8"}`}
-                            />
-                        ))}
-                    </HStack>
-
                     {/* Header Text */}
                     <View>
                         <Text className="text-xl font-bold text-center mb-2">Vérification par code</Text>
