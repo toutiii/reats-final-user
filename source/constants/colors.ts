@@ -1,11 +1,12 @@
-const tintColorLight = "#FF6347";
-const tintColorDark = "#fff";
-export const colorPrimary = "#FF6347";
+// Orange de marque unifié (aligné sur le token --color-primary-500).
+const tintColorLight = "#FF7622";
+const tintColorDark = "#FF7622";
+export const colorPrimary = "#FF7622";
 
 export const Colors = {
   light: {
     text: "#11181C",
-    background: "#F5F5F5",
+    background: "#FFFFFF",
     tint: tintColorLight,
     icon: "#687076",
     tabIconDefault: "#687076",
@@ -13,7 +14,7 @@ export const Colors = {
   },
   dark: {
     text: "#ECEDEE",
-    background: "#151718",
+    background: "#121212",
     tint: tintColorDark,
     icon: "#9BA1A6",
     tabIconDefault: "#9BA1A6",
