@@ -16,7 +16,14 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import { useNavigation } from "@react-navigation/native";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { ActivityIndicator, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 const LoginForm = () => {
   const navigation = useNavigation<StackNavigation>();
@@ -63,7 +70,20 @@ const LoginForm = () => {
   };
 
   return (
-    <VStack className="px-6 pt-8 flex-1 bg-white rounded-t-3xl" space="lg">
+    <KeyboardAvoidingView
+      className="flex-1"
+      behavior={Platform.OS === "ios"
+? "padding"
+: undefined}
+    >
+      <ScrollView
+        className="flex-1 bg-white rounded-t-3xl"
+        contentContainerStyle={{ flexGrow: 1 }}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+      >
+        <VStack className="px-6 pt-8 flex-1" space="lg">
       <FormInputControlPhone
         control={control}
         name="phone"
@@ -87,7 +107,7 @@ const LoginForm = () => {
 
       <Button
         size="xl"
-        className="my-3 rounded-full"
+        className="my-3 h-14 rounded-full bg-primary-500"
         onPress={handleSubmit(onSubmit)}
         isDisabled={isLoading}
       >
@@ -96,30 +116,32 @@ const LoginForm = () => {
           <ActivityIndicator size="small" color="white" />
         )
 : (
-          <ButtonText size="lg">Se connecter</ButtonText>
+          <ButtonText size="md" className="text-white font-semibold">Se connecter</ButtonText>
         )}
       </Button>
 
       {/* Divider */}
-      <View className="flex-row items-center my-2">
-        <View className="flex-1 h-px bg-gray-300" />
-        <Text className="mx-4 text-gray-500">Ou</Text>
-        <View className="flex-1 h-px bg-gray-300" />
+      <View className="flex-row items-center my-1">
+        <View className="flex-1 h-px bg-background-100" />
+        <Text className="mx-4 text-typography-400 text-sm">Ou</Text>
+        <View className="flex-1 h-px bg-background-100" />
       </View>
 
       {/* Register Link */}
       <View className="flex-row justify-center mt-4">
-        <Text className="text-base text-gray-500">
-          Vous n&lsquo;avez pas de compte ?
+        <Text className="text-sm text-typography-500 font-medium">
+          Pas encore de compte ?
         </Text>
         <TouchableOpacity
           onPress={() => navigation.navigate("Auth", { screen: "RegisterScreen" })}
           disabled={isLoading}
         >
-          <Text className="text-base text-blue-500"> S&lsquo;inscrire</Text>
+          <Text className="text-sm text-primary-500 font-bold"> S&apos;inscrire</Text>
         </TouchableOpacity>
       </View>
-    </VStack>
+        </VStack>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 

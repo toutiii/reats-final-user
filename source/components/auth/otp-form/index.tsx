@@ -165,12 +165,6 @@ const OTPForm = () => {
         <ThemedView className="pt-8 flex-1 bg-white rounded-t-3xl">
             <Pressable style={{ flex: 1 }} onPress={() => Keyboard.dismiss()}>
                 <VStack className="flex-1 px-6" space="xl">
-                    {/* Header Text */}
-                    <View>
-                        <Text className="text-xl font-bold text-center mb-2">Vérification par code</Text>
-                        <Text className="text-center text-gray-600 mb-6">Veuillez entrer le code à 6 chiffres envoyé sur votre numéro de téléphone pour vérifier votre compte.</Text>
-                    </View>
-
                     {/* OTP Input Fields */}
                     <OtpInput
                         numberOfDigits={6}
@@ -279,7 +273,7 @@ const OTPForm = () => {
                     <Animated.View style={[{ width: "100%" }, buttonAnimatedStyle]}>
                         <Button
                             size="xl"
-                            className={`my-4 w-full rounded-full ${!isConfirmEnabled
+                            className={`my-4 w-full h-14 rounded-full bg-primary-500 ${!isConfirmEnabled
                                 ? "opacity-70"
                                 : ""}`}
                             onPress={handleVerify}
@@ -287,7 +281,7 @@ const OTPForm = () => {
                         >
                             {isVerifying
                                 ? <ActivityIndicator size="small" color="white" />
-                                : <ButtonText size="lg">Vérifier</ButtonText>}
+                                : <ButtonText size="md" className="text-white font-semibold">Vérifier</ButtonText>}
                         </Button>
                     </Animated.View>
 

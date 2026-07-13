@@ -16,6 +16,7 @@ import { Text } from "@/components/ui/text";
 import ActionsheetCountries from "./action-sheet-countries";
 import { ICountry } from "@/types";
 import { formatPhoneNumber } from "@/utils/formats";
+import { useTheme } from "@/theme";
 
 type FormInputControlPhoneProps<T extends FieldValues> = {
   label: string;
@@ -48,6 +49,7 @@ export const FormInputControlPhone = <T extends FieldValues>({
 }: FormInputControlPhoneProps<T>) => {
   const [showActionsheet, setShowActionsheet] = useState(false);
   const handleClose = () => setShowActionsheet(!showActionsheet);
+  const { colors } = useTheme();
 
   return (
     <Fragment>
@@ -73,14 +75,19 @@ export const FormInputControlPhone = <T extends FieldValues>({
               onBlur: () => void;
             };
           }) => (
-            <Input variant="rounded" size="lg">
+            <Input
+              variant="outline"
+              size="xl"
+              className="bg-background-50 rounded-2xl border border-background-50"
+            >
               <InputSlot className="pl-4" onPress={() => handleClose()}>
-                <Text>{`${country.emoji}`}</Text>
+                <Text className="text-lg">{`${country.emoji}`}</Text>
               </InputSlot>
 
               <InputField
                 keyboardType="phone-pad"
                 placeholder={placeholder}
+                placeholderTextColor={colors.placeholder}
                 type={typeInputField}
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -88,6 +95,7 @@ export const FormInputControlPhone = <T extends FieldValues>({
                   formatPhoneNumber(defaultValue as string, country.key)
                     .completeInternationalNumber as string
                 }
+                className="text-base text-typography-900 font-medium"
               />
             </Input>
           )}
