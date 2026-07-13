@@ -56,11 +56,11 @@ const FoodImage: React.FC<FoodImageProps> = ({
   }));
 
   return (
-    <View className={`overflow-hidden bg-gray-100 ${className}`} style={style}>
+    <View className={`overflow-hidden bg-background-100 ${className}`} style={style}>
       {!loaded && (
         <Animated.View
           style={shimmerStyle}
-          className="absolute inset-0 bg-gray-200"
+          className="absolute inset-0 bg-background-200"
         />
       )}
 
