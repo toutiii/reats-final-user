@@ -10,6 +10,8 @@ export interface Restaurant {
   isNew?: boolean;
   isFeatured?: boolean;
   isTrending?: boolean;
+  /** Libellé de promo, ex. « -20% » ou « Livraison offerte ». */
+  promo?: string;
 }
 
 export interface Category {

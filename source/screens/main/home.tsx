@@ -11,6 +11,7 @@ import {
   Globe,
   Plus,
   Flame,
+  Heart,
   ThumbsUp,
   LucideIcon,
 } from "lucide-react-native";
@@ -21,6 +22,7 @@ import FoodImage from "@/components/common/food-image";
 import PressableScale from "@/components/common/pressable-scale";
 import AppHeader from "@/components/common/app-header";
 import CountryFlag from "@/components/common/country-flag";
+import PromoBadge from "@/components/common/promo-badge";
 import { products } from "@/mocks/products";
 import { restaurants } from "@/mocks/restaurants";
 import { countries } from "@/mocks/countries";
@@ -28,9 +30,14 @@ import { Product } from "@/types/product";
 import { Restaurant } from "@/types/restaurant";
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigation } from "@/types/navigation";
-import { useAppSelector } from "@/store/hooks";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { addItem } from "@/store/slices/cart";
+import { selectIsFavorite, toggleFavorite } from "@/store/slices/favorites";
 import { useTheme } from "@/theme";
 import { useTabBarScrollHandler } from "@/components/common/tab-bar/scroll-context";
+
+/** Cuisinier mock (catalogue front sans `cookerID` réel pour l'instant). */
+const MOCK_COOKER_ID = 6;
 
 /** Titre de section : icône accent + libellé, action « Voir tout » discrète. */
 const SectionHeader: React.FC<{ title: string; icon: LucideIcon; onSeeAll?: () => void }> = ({
@@ -78,14 +85,59 @@ const CountryChip: React.FC<{ name: string; code: string; onPress: () => void }>
   );
 };
 
-/** Carte plat plate : image, pastille note, prix accent, ajout. */
+/** Carte plat plate : image, favori, pastille note, prix accent, ajout. */
 const DishCard: React.FC<{ product: Product; onPress: () => void }> = ({ product, onPress }) => {
   const { colors } = useTheme();
+  const dispatch = useAppDispatch();
+  const isFavorite = useAppSelector(selectIsFavorite("dish", product.id));
+
+  const addToCart = () =>
+    dispatch(
+      addItem({
+        cookerId: MOCK_COOKER_ID,
+        restaurantName: product.restaurant,
+        item: {
+          kind: "dish",
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          image: product.image,
+          quantity: 1,
+        },
+      }),
+    );
+
   return (
     <Pressable onPress={onPress} style={{ width: 176 }}>
       <VStack className="rounded-2xl bg-background-50 overflow-hidden">
         <View style={{ height: 128 }}>
           <FoodImage uri={product.image} className="w-full h-full" />
+          {product.promo
+? (
+            <View className="absolute top-2 left-2">
+              <PromoBadge label={product.promo} />
+            </View>
+          )
+: null}
+          <PressableScale
+            scaleTo={0.85}
+            className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/35 items-center justify-center"
+            hitSlop={6}
+            onPress={() => dispatch(toggleFavorite({ kind: "dish", id: product.id }))}
+            accessibilityRole="button"
+            accessibilityLabel="Mettre en favori"
+          >
+            <Heart
+              size={15}
+              color={isFavorite
+? colors.danger
+: "#FFFFFF"}
+              fill={isFavorite
+? colors.danger
+: "transparent"}
+              strokeWidth={2.2}
+            />
+          </PressableScale>
           {typeof product.rating === "number"
 ? (
             <View className="absolute bottom-2 left-2 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
@@ -103,10 +155,26 @@ const DishCard: React.FC<{ product: Product; onPress: () => void }> = ({ product
             {product.restaurant}
           </Text>
           <HStack className="items-center justify-between mt-1">
-            <Text className="text-primary-500 text-sm font-bold">{product.price} €</Text>
-            <View className="w-7 h-7 rounded-full bg-primary-500 items-center justify-center">
+            <HStack className="items-center gap-1.5">
+              <Text className="text-primary-500 text-sm font-bold">{product.price} €</Text>
+              {product.oldPrice
+? (
+                <Text className="text-typography-400 text-2xs line-through">
+                  {product.oldPrice} €
+                </Text>
+              )
+: null}
+            </HStack>
+            <PressableScale
+              scaleTo={0.85}
+              className="w-7 h-7 rounded-full bg-primary-500 items-center justify-center"
+              hitSlop={8}
+              onPress={addToCart}
+              accessibilityRole="button"
+              accessibilityLabel="Ajouter au panier"
+            >
               <Plus size={15} color={colors.onBrand} strokeWidth={2.4} />
-            </View>
+            </PressableScale>
           </HStack>
         </VStack>
       </VStack>
@@ -120,13 +188,37 @@ const RestaurantCard: React.FC<{ restaurant: Restaurant; onPress: () => void }> 
   onPress,
 }) => {
   const { colors } = useTheme();
+  const dispatch = useAppDispatch();
+  const isFavorite = useAppSelector(selectIsFavorite("restaurant", restaurant.id));
   const isFree = restaurant.deliveryFee === "Free";
   return (
     <Pressable onPress={onPress} className="mb-3">
       <VStack className="rounded-2xl bg-background-50 overflow-hidden">
         <View style={{ height: 132 }}>
           <FoodImage uri={restaurant.image} className="w-full h-full" />
+          <PressableScale
+            scaleTo={0.85}
+            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/35 items-center justify-center"
+            hitSlop={6}
+            onPress={() => dispatch(toggleFavorite({ kind: "restaurant", id: restaurant.id }))}
+            accessibilityRole="button"
+            accessibilityLabel="Mettre en favori"
+          >
+            <Heart
+              size={15}
+              color={isFavorite
+? colors.danger
+: "#FFFFFF"}
+              fill={isFavorite
+? colors.danger
+: "transparent"}
+              strokeWidth={2.2}
+            />
+          </PressableScale>
           <View className="absolute top-2.5 left-2.5 flex-row gap-1.5">
+            {restaurant.promo
+? <PromoBadge label={restaurant.promo} />
+: null}
             {restaurant.isNew
 ? (
               <View className="flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
