@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { View, Platform } from "react-native";
 import MapView, { Marker, PROVIDER_DEFAULT, PROVIDER_GOOGLE } from "react-native-maps";
+import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Search, Star, Clock, MapPin, X } from "lucide-react-native";
+import { Search, Star, Clock, MapPin, ChevronRight } from "lucide-react-native";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
@@ -43,10 +44,19 @@ const MapScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigation>();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const [selected, setSelected] = useState<Restaurant | null>(null);
+  const sheetRef = useRef<BottomSheet>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  // Replié : dépasse la tab bar avec un peu de hauteur. Déplié : quasi plein écran.
+  const snapPoints = useMemo(() => [insets.bottom + 156, "82%"], [insets.bottom]);
 
   const goSearch = () => navigation.navigate("Main", { screen: "Search" });
   const goRestaurant = () => navigation.navigate("Main", { screen: "RestaurantDetails" });
+
+  const onMarkerPress = (restaurant: Restaurant) => {
+    setSelectedId(restaurant.id);
+    sheetRef.current?.snapToIndex(1);
+  };
 
   return (
     <View className="flex-1 bg-background-0">
@@ -56,15 +66,14 @@ const MapScreen: React.FC = () => {
 : PROVIDER_DEFAULT}
         style={{ flex: 1 }}
         initialRegion={REGION}
-        onPress={() => setSelected(null)}
       >
         {POINTS.map(({ restaurant, coordinate }) => {
-          const active = selected?.id === restaurant.id;
+          const active = selectedId === restaurant.id;
           return (
             <Marker
               key={restaurant.id}
               coordinate={coordinate}
-              onPress={() => setSelected(restaurant)}
+              onPress={() => onMarkerPress(restaurant)}
             >
               <View
                 className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 border-2 border-white ${
@@ -96,63 +105,74 @@ const MapScreen: React.FC = () => {
         </PressableScale>
       </View>
 
-      {/* Aperçu du restaurant sélectionné */}
-      {selected
-? (
-        <View
-          style={{ bottom: insets.bottom + 96 }}
-          className="absolute left-4 right-4"
-        >
-          <View className="bg-background-0 rounded-2xl p-3 border border-background-100">
-            <HStack className="items-center">
-              <FoodImage uri={selected.image} className="w-16 h-16 rounded-xl" />
-              <VStack className="flex-1 ml-3 gap-0.5">
-                <HStack className="items-center justify-between">
-                  <Text className="text-typography-900 text-sm font-bold flex-1" numberOfLines={1}>
-                    {selected.name}
-                  </Text>
-                  <PressableScale
-                    scaleTo={0.9}
-                    onPress={() => setSelected(null)}
-                    className="w-6 h-6 rounded-full bg-background-50 items-center justify-center ml-2"
-                  >
-                    <X size={13} color={colors.iconMuted} strokeWidth={2.2} />
-                  </PressableScale>
-                </HStack>
-                <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
-                  {selected.cuisine}
-                </Text>
-                <HStack className="items-center gap-3 mt-0.5">
-                  <HStack className="items-center gap-1">
-                    <Star size={12} color={colors.star} fill={colors.star} strokeWidth={0} />
-                    <Text className="text-typography-700 text-2xs font-semibold">
-                      {selected.rating}
-                    </Text>
-                  </HStack>
-                  <HStack className="items-center gap-1">
-                    <Clock size={12} color={colors.iconMuted} strokeWidth={1.8} />
-                    <Text className="text-typography-500 text-2xs font-medium">
-                      {selected.deliveryTime}
-                    </Text>
-                  </HStack>
-                  <Text className="text-typography-500 text-2xs font-medium">
-                    {selected.distance}
-                  </Text>
-                </HStack>
-              </VStack>
-            </HStack>
-
-            <PressableScale
-              scaleTo={0.98}
-              onPress={goRestaurant}
-              className="h-11 bg-primary-500 rounded-xl items-center justify-center mt-3"
-            >
-              <Text className="text-white text-sm font-semibold">Voir le restaurant</Text>
-            </PressableScale>
-          </View>
+      {/* Bottom sheet : liste des restaurants, repliée mais visible */}
+      <BottomSheet
+        ref={sheetRef}
+        index={0}
+        snapPoints={snapPoints}
+        enableDynamicSizing={false}
+        backgroundStyle={{
+          backgroundColor: colors.surface,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+        }}
+        handleIndicatorStyle={{ backgroundColor: colors.border, width: 42 }}
+      >
+        <View className="px-5 pb-3">
+          <Text className="text-typography-900 text-base font-bold">Restaurants à proximité</Text>
+          <Text className="text-typography-500 text-2xs font-medium mt-0.5">
+            {restaurants.length} autour de toi
+          </Text>
         </View>
-      )
-: null}
+
+        <BottomSheetScrollView
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 96 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {restaurants.map((restaurant) => {
+            const active = selectedId === restaurant.id;
+            return (
+              <PressableScale key={restaurant.id} scaleTo={0.98} className="mb-3" onPress={goRestaurant}>
+                <HStack
+                  className={`items-center rounded-2xl p-2.5 ${
+                    active
+? "bg-orange-50"
+: "bg-background-50"
+                  }`}
+                >
+                  <FoodImage uri={restaurant.image} className="w-[52px] h-[52px] rounded-xl" />
+                  <VStack className="flex-1 ml-3 gap-0.5">
+                    <Text className="text-typography-900 text-sm font-bold" numberOfLines={1}>
+                      {restaurant.name}
+                    </Text>
+                    <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
+                      {restaurant.cuisine}
+                    </Text>
+                    <HStack className="items-center gap-3 mt-0.5">
+                      <HStack className="items-center gap-1">
+                        <Star size={11} color={colors.star} fill={colors.star} strokeWidth={0} />
+                        <Text className="text-typography-700 text-2xs font-semibold">
+                          {restaurant.rating}
+                        </Text>
+                      </HStack>
+                      <HStack className="items-center gap-1">
+                        <Clock size={11} color={colors.iconMuted} strokeWidth={1.8} />
+                        <Text className="text-typography-500 text-2xs font-medium">
+                          {restaurant.deliveryTime}
+                        </Text>
+                      </HStack>
+                      <Text className="text-typography-500 text-2xs font-medium">
+                        {restaurant.distance}
+                      </Text>
+                    </HStack>
+                  </VStack>
+                  <ChevronRight size={18} color={colors.iconMuted} strokeWidth={2} />
+                </HStack>
+              </PressableScale>
+            );
+          })}
+        </BottomSheetScrollView>
+      </BottomSheet>
     </View>
   );
 };

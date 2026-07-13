@@ -23,6 +23,7 @@ import {
 } from "@expo-google-fonts/montserrat";
 
 import { Provider } from "react-redux";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StripeProvider } from "@stripe/stripe-react-native";
 
 import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
@@ -71,17 +72,19 @@ const App: FC = () => {
   }
 
   return (
-    <Provider store={store}>
-      <StripeProvider
-        publishableKey={STRIPE_PUBLISHABLE_KEY}
-        merchantIdentifier="merchant.net.reats"
-        urlScheme="reats"
-      >
-        <ThemeProvider>
-          <ThemedRoot />
-        </ThemeProvider>
-      </StripeProvider>
-    </Provider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Provider store={store}>
+        <StripeProvider
+          publishableKey={STRIPE_PUBLISHABLE_KEY}
+          merchantIdentifier="merchant.net.reats"
+          urlScheme="reats"
+        >
+          <ThemeProvider>
+            <ThemedRoot />
+          </ThemeProvider>
+        </StripeProvider>
+      </Provider>
+    </GestureHandlerRootView>
   );
 };
 
