@@ -200,7 +200,16 @@ module.exports = {
         extrablack: "950",
       },
       fontSize: {
-        "2xs": "10px",
+        // Barème remonté d'un cran : les textes des écrans connectés étaient
+        // trop petits. Toutes les classes `text-*` grossissent uniformément.
+        "2xs": "11px",
+        xs: "13px",
+        sm: "15px",
+        base: "17px",
+        lg: "19px",
+        xl: "22px",
+        "2xl": "26px",
+        "3xl": "32px",
       },
       boxShadow: {
         "hard-1": "-2px 2px 8px 0px rgba(38, 38, 38, 0.20)",

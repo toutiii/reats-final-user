@@ -29,7 +29,7 @@ type ScreenHeaderProps = {
   right?: React.ReactNode;
 };
 
-const SIDE_SLOT = "w-10";
+const SIDE_SLOT = "w-11";
 
 /**
  * Header natif partagé des écrans connectés — grammaire plate.
@@ -61,11 +61,11 @@ const ScreenHeader: React.FC<ScreenHeaderProps> = ({
     <PressableScale
       scaleTo={0.9}
       onPress={onNotificationPress ?? goNotifications}
-      className="relative w-10 h-10 items-center justify-center rounded-full bg-background-50"
+      className="relative w-11 h-11 items-center justify-center rounded-full bg-background-50"
       accessibilityRole="button"
       accessibilityLabel="Notifications"
     >
-      <Bell size={19} color={colors.icon} strokeWidth={2} />
+      <Bell size={21} color={colors.icon} strokeWidth={2} />
       {notificationDot
 ? (
         <View className="absolute top-2 right-2 bg-primary-500 rounded-full w-2 h-2 border border-background-0" />
@@ -85,12 +85,12 @@ const ScreenHeader: React.FC<ScreenHeaderProps> = ({
           scaleTo={0.9}
           onPress={onRightPress}
           disabled={rightDisabled}
-          className="w-10 h-10 items-center justify-center rounded-full bg-background-50"
+          className="w-11 h-11 items-center justify-center rounded-full bg-background-50"
           style={{ opacity: rightDisabled
 ? 0.4
 : 1 }}
         >
-          <RightIcon size={19} color={colors.icon} strokeWidth={2} />
+          <RightIcon size={21} color={colors.icon} strokeWidth={2} />
         </PressableScale>
       );
     }
@@ -120,9 +120,9 @@ const ScreenHeader: React.FC<ScreenHeaderProps> = ({
           <PressableScale
             scaleTo={0.9}
             onPress={onBack}
-            className="w-10 h-10 items-center justify-center rounded-full bg-background-50"
+            className="w-11 h-11 items-center justify-center rounded-full bg-background-50"
           >
-            <ChevronLeft size={20} color={colors.icon} strokeWidth={2.2} />
+            <ChevronLeft size={22} color={colors.icon} strokeWidth={2.2} />
           </PressableScale>
         )
 : (
