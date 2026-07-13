@@ -4,6 +4,13 @@ import {
     parsePhoneNumberFromString,
   } from "libphonenumber-js";
 
+  /** Formate un montant en euros (format français : « 12,50 € »). */
+  export const formatPrice = (amount: number): string =>
+    new Intl.NumberFormat("fr-FR", {
+      style: "currency",
+      currency: "EUR",
+    }).format(amount);
+
   type PhoneNumberFormatResult = {
     isValid: boolean;
     formattedNumber: string | null;

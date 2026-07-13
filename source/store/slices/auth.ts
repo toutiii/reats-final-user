@@ -1,6 +1,11 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import { authApi } from "../api/authApi";
-import type { ApiErrorResponse, CustomerCreateResponse } from "../api/types";
+import { customerApi } from "../api/customerApi";
+import type {
+  ApiErrorResponse,
+  CustomerCreateResponse,
+  CustomerProfileResponse,
+} from "../api/types";
 
 export interface Customer {
   id: number;
@@ -8,6 +13,7 @@ export interface Customer {
   lastname: string;
   phone: string;
   email: string | null;
+  photo: string | null;
   isActivated: boolean;
 }
 
@@ -71,6 +77,17 @@ const mapCustomer = (data: CustomerCreateResponse): Customer => ({
   lastname: data.lastname,
   phone: data.phone,
   email: data.email,
+  photo: null,
+  isActivated: data.is_activated,
+});
+
+const mapProfile = (data: CustomerProfileResponse, existing: Customer | null): Customer => ({
+  id: data.id,
+  firstname: data.firstname,
+  lastname: data.lastname,
+  phone: data.phone,
+  email: existing?.email ?? null,
+  photo: data.photo,
   isActivated: data.is_activated,
 });
 
@@ -235,6 +252,14 @@ const authSlice = createSlice({
         const { message, code } = extractApiError(action.payload);
         state.error = message;
         state.errorCode = code;
+      });
+
+    builder
+      .addMatcher(customerApi.endpoints.getCustomerProfile.matchFulfilled, (state, action) => {
+        state.customer = mapProfile(action.payload.data, state.customer);
+      })
+      .addMatcher(customerApi.endpoints.updateCustomerProfile.matchFulfilled, (state, action) => {
+        state.customer = mapProfile(action.payload.data, state.customer);
       });
   },
 });

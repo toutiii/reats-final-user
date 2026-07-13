@@ -43,6 +43,7 @@ const resolveApiKey = (): string | undefined => {
 export const API_BASE_URL = resolveBaseUrl();
 export const API_KEY = resolveApiKey();
 export const APP_ORIGIN = process.env.EXPO_PUBLIC_APP_ORIGIN ?? "customer";
+export const STRIPE_PUBLISHABLE_KEY = process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
 
 if (!API_BASE_URL) {
   throw new Error("API base URL is not configured (EXPO_PUBLIC_*_API_BASE_URL).");

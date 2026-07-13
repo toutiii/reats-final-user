@@ -120,6 +120,6 @@ const baseQueryWithReauth: BaseQueryFn<
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
-  tagTypes: ["Auth", "Customer"],
+  tagTypes: ["Auth", "Customer", "Order"],
   endpoints: () => ({}),
 });
