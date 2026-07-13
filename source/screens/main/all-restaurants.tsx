@@ -132,9 +132,11 @@ const AllRestaurantsScreen: FC = () => {
 
         {filteredRestaurants.length > 0
 ? (
-          <View className="px-5">
+          <View className="px-5 flex-row flex-wrap justify-between">
             {filteredRestaurants.map((restaurant) => (
-              <RestaurantCard key={restaurant.id} restaurant={restaurant} />
+              <View key={restaurant.id} className="w-[48%]">
+                <RestaurantCard restaurant={restaurant} />
+              </View>
             ))}
           </View>
         )
