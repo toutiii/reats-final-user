@@ -99,12 +99,11 @@ export const restaurant: SingleRestaurant = {
     deliveryInfo: "Free",
     deliveryTime: "20 min",
     images: [
-      "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop",
-      "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop",
-      "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop",
-      "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop",
-      "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop",
-      "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop",
+      "https://images.unsplash.com/photo-1552566626-52f8b828add9?w=1200&h=900&fit=crop&q=80",
+      "https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=1200&h=900&fit=crop&q=80",
+      "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1200&h=900&fit=crop&q=80",
+      "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=1200&h=900&fit=crop&q=80",
+      "https://images.unsplash.com/photo-1550547660-d9450f859349?w=1200&h=900&fit=crop&q=80",
     ],
     categories: [
       { id: "burger", name: "Burger", isSelected: true, count: 10 },

@@ -1,320 +1,316 @@
-import React, { memo } from "react";
-import {
-  ScrollView,
-  View,
-  SafeAreaView,
-  StatusBar,
-  TouchableOpacity,
-} from "react-native";
+import React, { useState } from "react";
+import { ScrollView, View, SafeAreaView, StatusBar, Pressable } from "react-native";
 import Animated from "react-native-reanimated";
 import {
-  Menu,
-  ChevronDown,
-  Bell,
+  Search,
+  Star,
+  MapPin,
   Clock,
   ChevronRight,
-  MapPin,
+  UtensilsCrossed,
+  Beef,
+  Pizza,
+  Fish,
+  Soup,
+  IceCream,
+  Plus,
+  Flame,
+  ThumbsUp,
+  LucideIcon,
 } from "lucide-react-native";
+import { Text } from "@/components/ui/text";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
-import { Text } from "@/components/ui/text";
-import { Heading } from "@/components/ui/heading";
-import SearchBar from "@/components/common/search-bar";
 import FoodImage from "@/components/common/food-image";
 import PressableScale from "@/components/common/pressable-scale";
-import { enter, fadeIn } from "@/constants/motion";
+import AppHeader from "@/components/common/app-header";
+import { products } from "@/mocks/products";
+import { restaurants } from "@/mocks/restaurants";
+import { Product } from "@/types/product";
+import { Restaurant } from "@/types/restaurant";
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigation } from "@/types/navigation";
+import { useAppSelector } from "@/store/hooks";
+import { useTheme } from "@/theme";
+import { useTabBarScrollHandler } from "@/components/common/tab-bar/scroll-context";
 
-// Restaurant card component
-const RestaurantCard = memo(
-  ({ restaurant, index }: { restaurant: any; index: number }) => {
-    const navigation = useNavigation<StackNavigation>();
-    const isFree = restaurant.deliveryInfo === "Free";
+type Category = { id: number; name: string; icon: LucideIcon };
 
-    return (
-      <Animated.View entering={enter(4 + index)} className="mb-5">
-        <PressableScale
-          scaleTo={0.98}
-          onPress={() =>
-            navigation.navigate("Main", { screen: "RestaurantDetails" })
-          }
-        >
-          <View
-            className="bg-white rounded-3xl overflow-hidden"
-            style={{
-              shadowColor: "#0f172a",
-              shadowOffset: { width: 0, height: 8 },
-              shadowOpacity: 0.08,
-              shadowRadius: 18,
-              elevation: 4,
-            }}
-          >
-            <View className="relative">
-              <FoodImage
-                uri={restaurant.image}
-                className="w-full"
-                style={{ aspectRatio: 16 / 10 }}
-                gradient
-                gradientOpacity={0.35}
-              />
-              <View className="absolute bottom-3 left-3 bg-white/95 rounded-full px-2.5 py-1 flex-row items-center">
-                <Text className="text-amber-500 text-[13px] mr-0.5">★</Text>
-                <Text className="text-gray-900 font-extrabold text-[13px]">
-                  {restaurant.rating}
-                </Text>
-              </View>
+const CATEGORIES: Category[] = [
+  { id: 1, name: "Tout", icon: UtensilsCrossed },
+  { id: 2, name: "Burger", icon: Beef },
+  { id: 3, name: "Pizza", icon: Pizza },
+  { id: 4, name: "Sushi", icon: Fish },
+  { id: 5, name: "Pâtes", icon: Soup },
+  { id: 6, name: "Dessert", icon: IceCream },
+];
+
+/** Titre de section : icône accent + libellé, action « Voir tout » discrète. */
+const SectionHeader: React.FC<{ title: string; icon: LucideIcon; onSeeAll?: () => void }> = ({
+  title,
+  icon: Icon,
+  onSeeAll,
+}) => {
+  const { colors } = useTheme();
+  return (
+    <HStack className="items-center justify-between px-5 mb-3.5">
+      <HStack className="items-center gap-2">
+        <Icon size={17} color={colors.brand} strokeWidth={2} />
+        <Text className="text-typography-900 text-base font-bold">{title}</Text>
+      </HStack>
+      {onSeeAll
+? (
+        <Pressable onPress={onSeeAll} hitSlop={8}>
+          <HStack className="items-center gap-0.5">
+            <Text className="text-primary-500 text-xs font-semibold">Voir tout</Text>
+            <ChevronRight size={14} color={colors.brand} strokeWidth={2} />
+          </HStack>
+        </Pressable>
+      )
+: null}
+    </HStack>
+  );
+};
+
+/** Chip catégorie plat : tuile plate, teintée si active. */
+const CategoryChip: React.FC<{ category: Category; active: boolean; onPress: () => void }> = ({
+  category,
+  active,
+  onPress,
+}) => {
+  const { colors } = useTheme();
+  const Icon = category.icon;
+  return (
+    <PressableScale scaleTo={0.94} onPress={onPress} className="items-center gap-2 w-[62px]">
+      <View
+        className={`w-14 h-14 rounded-2xl items-center justify-center ${
+          active
+? "bg-primary-500"
+: "bg-background-50"
+        }`}
+      >
+        <Icon size={22} color={active
+? colors.onBrand
+: colors.icon} strokeWidth={2} />
+      </View>
+      <Text
+        className={`text-2xs ${active
+? "text-typography-900 font-bold"
+: "text-typography-600 font-medium"}`}
+        numberOfLines={1}
+      >
+        {category.name}
+      </Text>
+    </PressableScale>
+  );
+};
+
+/** Carte plat plate : image, pastille note, prix accent, ajout. */
+const DishCard: React.FC<{ product: Product; onPress: () => void }> = ({ product, onPress }) => {
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={onPress} style={{ width: 176 }}>
+      <VStack className="rounded-2xl bg-background-50 overflow-hidden">
+        <View style={{ height: 128 }}>
+          <FoodImage uri={product.image} className="w-full h-full" />
+          {typeof product.rating === "number"
+? (
+            <View className="absolute bottom-2 left-2 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+              <Star size={10} color={colors.star} fill={colors.star} strokeWidth={0} />
+              <Text className="text-2xs font-bold text-white">{product.rating.toFixed(1)}</Text>
             </View>
-
-            <View className="p-4">
-              <Text
-                className="text-gray-900 text-[17px] font-extrabold leading-6 tracking-tight"
-                numberOfLines={1}
-              >
-                {restaurant.name}
-              </Text>
-              <Text
-                className="text-gray-500 text-[13px] font-medium mt-0.5 mb-3 leading-5"
-                numberOfLines={1}
-              >
-                {restaurant.cuisine}
-              </Text>
-
-              <HStack className="items-center">
-                <HStack className="items-center">
-                  <View
-                    className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-                      isFree ? "bg-emerald-500" : "bg-orange-500"
-                    }`}
-                  />
-                  <Text
-                    className={`text-[13px] font-bold ${
-                      isFree ? "text-emerald-600" : "text-orange-600"
-                    }`}
-                  >
-                    {isFree ? "Livraison offerte" : restaurant.deliveryInfo}
-                  </Text>
-                </HStack>
-
-                <View className="w-1 h-1 rounded-full bg-gray-300 mx-2.5" />
-
-                <HStack className="items-center">
-                  <Clock size={13} color="#9ca3af" strokeWidth={2} />
-                  <Text className="text-gray-500 text-[13px] font-semibold ml-1">
-                    {restaurant.time}
-                  </Text>
-                </HStack>
-              </HStack>
-            </View>
-          </View>
-        </PressableScale>
-      </Animated.View>
-    );
-  }
-);
-
-RestaurantCard.displayName = "RestaurantCard";
-
-// Category button component
-const CategoryButton = memo(
-  ({ category, index }: { category: any; index: number }) => {
-    const navigation = useNavigation<StackNavigation>();
-
-    return (
-      <Animated.View entering={enter(2 + index)}>
-        <PressableScale
-          scaleTo={0.94}
-          className={`mr-2.5 px-5 py-2.5 rounded-2xl ${
-            category.active ? "bg-orange-500" : "bg-gray-100"
-          }`}
-          onPress={() =>
-            navigation.navigate("Main", { screen: "CategoriesDetails" })
-          }
-        >
-          <Text
-            className={`font-bold text-sm ${
-              category.active ? "text-white" : "text-gray-700"
-            }`}
-          >
-            {category.name}
+          )
+: null}
+        </View>
+        <VStack className="px-3 py-3 gap-1">
+          <Text className="text-typography-900 text-sm font-semibold" numberOfLines={1}>
+            {product.name}
           </Text>
-        </PressableScale>
-      </Animated.View>
-    );
-  }
-);
+          <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
+            {product.restaurant}
+          </Text>
+          <HStack className="items-center justify-between mt-1">
+            <Text className="text-primary-500 text-sm font-bold">{product.price} €</Text>
+            <View className="w-7 h-7 rounded-full bg-primary-500 items-center justify-center">
+              <Plus size={15} color={colors.onBrand} strokeWidth={2.4} />
+            </View>
+          </HStack>
+        </VStack>
+      </VStack>
+    </Pressable>
+  );
+};
 
-CategoryButton.displayName = "CategoryButton";
+/** Carte restaurant plate : image large, pastilles, méta fine. */
+const RestaurantCard: React.FC<{ restaurant: Restaurant; onPress: () => void }> = ({
+  restaurant,
+  onPress,
+}) => {
+  const { colors } = useTheme();
+  const isFree = restaurant.deliveryFee === "Free";
+  return (
+    <Pressable onPress={onPress} className="mb-3">
+      <VStack className="rounded-2xl bg-background-50 overflow-hidden">
+        <View style={{ height: 132 }}>
+          <FoodImage uri={restaurant.image} className="w-full h-full" />
+          <View className="absolute top-2.5 left-2.5 flex-row gap-1.5">
+            {restaurant.isNew
+? (
+              <View className="flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+                <Flame size={10} color="#FFFFFF" strokeWidth={2.2} />
+                <Text className="text-2xs font-bold text-white">Nouveau</Text>
+              </View>
+            )
+: null}
+            {restaurant.isTrending
+? (
+              <View className="flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+                <ThumbsUp size={10} color="#FFFFFF" strokeWidth={2.2} />
+                <Text className="text-2xs font-bold text-white">Populaire</Text>
+              </View>
+            )
+: null}
+          </View>
+          <View className="absolute bottom-2.5 left-2.5 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+            <Star size={10} color={colors.star} fill={colors.star} strokeWidth={0} />
+            <Text className="text-2xs font-bold text-white">{restaurant.rating}</Text>
+          </View>
+        </View>
+        <VStack className="px-3.5 py-3 gap-1">
+          <Text className="text-typography-900 text-[15px] font-bold" numberOfLines={1}>
+            {restaurant.name}
+          </Text>
+          <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
+            {restaurant.cuisine}
+          </Text>
+          <HStack className="items-center gap-3 mt-1">
+            <HStack className="items-center gap-1">
+              <Clock size={12} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">
+                {restaurant.deliveryTime}
+              </Text>
+            </HStack>
+            <HStack className="items-center gap-1">
+              <MapPin size={12} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">
+                {restaurant.distance}
+              </Text>
+            </HStack>
+            <Text
+              className={`text-2xs font-semibold ${isFree
+? "text-primary-500"
+: "text-typography-600"}`}
+            >
+              {isFree
+? "Livraison offerte"
+: restaurant.deliveryFee}
+            </Text>
+          </HStack>
+        </VStack>
+      </VStack>
+    </Pressable>
+  );
+};
 
 const HomeScreen = () => {
   const navigation = useNavigation<StackNavigation>();
+  const { statusBarStyle, colors } = useTheme();
+  const customer = useAppSelector((state) => state.auth.customer);
+  const [activeCategory, setActiveCategory] = useState<number>(1);
+  const onScroll = useTabBarScrollHandler();
 
-  const categories = [
-    { id: 1, name: "Tout", active: true },
-    { id: 2, name: "Hot Dog", active: false },
-    { id: 3, name: "Burger", active: false },
-    { id: 4, name: "Pizza", active: false },
-  ];
+  const firstName = customer?.firstname?.trim();
 
-  const restaurants = [
-    {
-      id: 1,
-      name: "Rose Garden Restaurant",
-      cuisine: "Burger • Chicken • Riche • Wings",
-      rating: 4.7,
-      deliveryInfo: "Free",
-      time: "20 min",
-      image:
-        "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=400&h=200&fit=crop",
-    },
-    {
-      id: 2,
-      name: "Golden Palace",
-      cuisine: "Chinese • Asian • Noodles",
-      rating: 4.5,
-      deliveryInfo: "$2.99",
-      time: "25 min",
-      image:
-        "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=400&h=200&fit=crop",
-    },
-  ];
+  const goSearch = () => navigation.navigate("Main", { screen: "Search" });
+  const goFoodDetails = () => navigation.navigate("Main", { screen: "FoodDetails" });
+  const goRestaurant = () => navigation.navigate("Main", { screen: "RestaurantDetails" });
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
-      <StatusBar barStyle="dark-content" backgroundColor="white" />
+    <SafeAreaView className="flex-1 bg-background-0">
+      <StatusBar barStyle={statusBarStyle} backgroundColor="transparent" translucent />
 
-      {/* Header */}
-      <Animated.View
-        entering={fadeIn(300)}
-        className="bg-white border-b border-gray-100"
-      >
-        <HStack className="justify-between items-center px-5 py-3.5">
-          <TouchableOpacity
-            className="w-11 h-11 items-center justify-center rounded-2xl bg-gray-50 active:bg-gray-100"
-            activeOpacity={0.7}
-          >
-            <Menu size={22} color="#1f2937" strokeWidth={2} />
-          </TouchableOpacity>
+      <AppHeader />
 
-          <VStack className="flex-1 ml-3.5">
-            <HStack className="items-center mb-0.5">
-              <MapPin size={11} color="#FF7622" strokeWidth={2.6} />
-              <Text className="text-orange-500 text-[11px] font-extrabold uppercase tracking-[1.2px] ml-1">
-                Livrer à
-              </Text>
-            </HStack>
-            <TouchableOpacity activeOpacity={0.7}>
-              <HStack className="items-center">
-                <Text className="text-gray-900 font-bold text-[15px]">
-                  Halal Lab office
-                </Text>
-                <ChevronDown
-                  size={15}
-                  color="#6b7280"
-                  className="ml-1"
-                  strokeWidth={2.4}
-                />
-              </HStack>
-            </TouchableOpacity>
-          </VStack>
-
-          <TouchableOpacity
-            className="relative active:scale-95"
-            activeOpacity={0.8}
-            onPress={() =>
-              navigation.navigate("Main", { screen: "Notifications" })
-            }
-          >
-            <View className="bg-gray-900 rounded-2xl w-11 h-11 items-center justify-center">
-              <Bell size={19} color="white" strokeWidth={2} />
-            </View>
-            <View className="absolute -top-1 -right-1 bg-orange-500 rounded-full w-5 h-5 items-center justify-center border-2 border-white">
-              <Text className="text-white text-[10px] font-extrabold">2</Text>
-            </View>
-          </TouchableOpacity>
-        </HStack>
-      </Animated.View>
-
-      <ScrollView
+      <Animated.ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 60 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: 110 }}
       >
-        {/* Greeting */}
-        <Animated.View entering={enter(0)} className="px-5 pt-6 pb-5">
-          <Text className="text-gray-500 text-[15px] font-medium">
-            Salut Halal 👋
+        {/* Accroche compacte */}
+        <View className="px-5 pt-1 pb-4">
+          <Text className="text-typography-400 text-2xs font-semibold uppercase tracking-wider">
+            {firstName
+? `Bonjour ${firstName}`
+: "Bonjour"}
           </Text>
-          <Text className="text-gray-900 text-[26px] font-extrabold tracking-tight leading-9 mt-0.5">
-            Que veux-tu manger ?
+          <Text className="text-typography-900 text-xl font-bold mt-1">
+            Que veux-tu manger&nbsp;?
           </Text>
-        </Animated.View>
+        </View>
 
-        {/* Search Bar */}
-        <Animated.View entering={enter(1)} className="px-5">
-          <SearchBar />
-        </Animated.View>
-
-        {/* Categories Section */}
-        <View className="mt-7 mb-7">
-          <Animated.View entering={enter(2)} className="px-5">
-            <HStack className="justify-between items-center mb-4">
-              <Heading className="text-gray-900 font-extrabold tracking-tight">
-                Catégories
-              </Heading>
-              <TouchableOpacity
-                className="flex-row items-center active:opacity-60"
-                activeOpacity={0.7}
-                onPress={() =>
-                  navigation.navigate("Main", { screen: "AllCategories" })
-                }
-              >
-                <Text className="text-orange-500 text-sm font-bold mr-0.5">
-                  Voir tout
-                </Text>
-                <ChevronRight size={15} color="#FF7622" strokeWidth={2.4} />
-              </TouchableOpacity>
+        {/* Recherche plate */}
+        <View className="px-5 mb-6">
+          <Pressable onPress={goSearch}>
+            <HStack className="items-center rounded-xl bg-background-50 px-4 py-3.5">
+              <Search size={18} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="ml-3 flex-1 text-typography-500 text-sm" numberOfLines={1}>
+                Rechercher un plat, un restaurant
+              </Text>
             </HStack>
-          </Animated.View>
+          </Pressable>
+        </View>
 
+        {/* Catégories */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}
+          className="mb-7"
+        >
+          {CATEGORIES.map((category) => (
+            <CategoryChip
+              key={category.id}
+              category={category}
+              active={category.id === activeCategory}
+              onPress={() => setActiveCategory(category.id)}
+            />
+          ))}
+        </ScrollView>
+
+        {/* Plats populaires */}
+        <View className="mb-7">
+          <SectionHeader
+            title="Plats populaires"
+            icon={Flame}
+            onSeeAll={() => navigation.navigate("Main", { screen: "AllRestaurants" })}
+          />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingLeft: 20, paddingRight: 20 }}
+            contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
           >
-            {categories.map((category, index) => (
-              <CategoryButton key={category.id} category={category} index={index} />
+            {products.map((dish) => (
+              <DishCard key={dish.id} product={dish} onPress={goFoodDetails} />
             ))}
           </ScrollView>
         </View>
 
-        {/* Restaurants Section */}
-        <View className="px-5">
-          <Animated.View entering={enter(3)}>
-            <HStack className="justify-between items-center mb-4">
-              <Heading className="text-gray-900 font-extrabold tracking-tight">
-                Restaurants ouverts
-              </Heading>
-              <TouchableOpacity
-                className="flex-row items-center active:opacity-60"
-                activeOpacity={0.7}
-                onPress={() =>
-                  navigation.navigate("Main", { screen: "AllRestaurants" })
-                }
-              >
-                <Text className="text-orange-500 text-sm font-bold mr-0.5">
-                  Voir tout
-                </Text>
-                <ChevronRight size={15} color="#FF7622" strokeWidth={2.4} />
-              </TouchableOpacity>
-            </HStack>
-          </Animated.View>
-
-          {restaurants.map((restaurant, index) => (
-            <RestaurantCard key={restaurant.id} restaurant={restaurant} index={index} />
-          ))}
+        {/* Restaurants ouverts */}
+        <View>
+          <SectionHeader
+            title="Restaurants ouverts"
+            icon={UtensilsCrossed}
+            onSeeAll={() => navigation.navigate("Main", { screen: "AllRestaurants" })}
+          />
+          <View className="px-5">
+            {restaurants.slice(0, 5).map((restaurant) => (
+              <RestaurantCard key={restaurant.id} restaurant={restaurant} onPress={goRestaurant} />
+            ))}
+          </View>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
     </SafeAreaView>
   );
 };

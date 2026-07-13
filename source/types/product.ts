@@ -4,6 +4,7 @@ export interface Product {
     restaurant: string;
     price: number;
     image: string;
+    rating?: number;
 }
 
 export interface ProductSize {
