@@ -1,15 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
+import { View, StatusBar, Image } from "react-native";
+import Animated from "react-native-reanimated";
 import {
-  ScrollView,
-  View,
-  TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-  Alert,
-} from "react-native";
-import {
-  ChevronLeft,
-  MoreHorizontal,
   User,
   MapPin,
   Heart,
@@ -20,22 +12,32 @@ import {
   Settings,
   LogOut,
   ChevronRight,
+  LucideIcon,
 } from "lucide-react-native";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
-import { Avatar, AvatarFallbackText, AvatarImage } from "@/components/ui/avatar";
-import { Heading } from "@/components/ui/heading";
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { logout } from "@/store/slices/auth";
+import { AppAlertConfirm } from "@/components/common/app-alert-confirm";
+import ScreenHeader from "@/components/common/screen-header";
+import PressableScale from "@/components/common/pressable-scale";
+import { useTheme } from "@/theme";
+import { useTabBarScrollHandler } from "@/components/common/tab-bar/scroll-context";
 
 // Types
 interface MenuItem {
   id: number;
   title: string;
-  icon: React.ComponentType<any>;
-  color: string;
-  link?: string;
+  icon: LucideIcon;
+  link: string;
+}
+
+interface MenuSection {
+  title: string;
+  items: MenuItem[];
 }
 
 // Navigation types
@@ -59,132 +61,174 @@ type ProfileScreenNavigationProp = StackNavigationProp<
   "Profile"
 >;
 
+// Sections de menu regroupées par thématique — plus de couleur par item
+const menuSections: MenuSection[] = [
+  {
+    title: "Compte",
+    items: [
+      { id: 1, title: "Informations personnelles", icon: User, link: "PersonalInfo" },
+      { id: 2, title: "Adresses", icon: MapPin, link: "Addresses" },
+      { id: 6, title: "Moyens de paiement", icon: CreditCard, link: "PaymentMethods" },
+    ],
+  },
+  {
+    title: "Activité",
+    items: [
+      { id: 4, title: "Favoris", icon: Heart, link: "Favourites" },
+      { id: 8, title: "Mes avis", icon: Star, link: "UserReviews" },
+      { id: 5, title: "Notifications", icon: Bell, link: "Notifications" },
+    ],
+  },
+  {
+    title: "Assistance",
+    items: [
+      { id: 7, title: "FAQ", icon: HelpCircle, link: "FAQs" },
+      { id: 9, title: "Réglages", icon: Settings, link: "Settings" },
+    ],
+  },
+];
+
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation<ProfileScreenNavigationProp>();
+  const dispatch = useAppDispatch();
+  const { colors } = useTheme();
+  const customer = useAppSelector((state) => state.auth.customer);
+  const [showLogout, setShowLogout] = useState<boolean>(false);
+  const onScroll = useTabBarScrollHandler();
 
-  const handleLogout = (): void => {
-    Alert.alert(
-      "Logout",
-      "Are you sure you want to logout?",
-      [
-        {
-          text: "Cancel",
-          onPress: () => console.log("Cancel Pressed"),
-          style: "cancel",
-        },
-        {
-          text: "Logout",
-          onPress: () => console.log("Logout Pressed"),
-        },
-      ],
+  const fullName = customer
+    ? `${customer.firstname} ${customer.lastname}`
+    : "";
+  const initials = customer
+    ? `${customer.firstname.charAt(0)}${customer.lastname.charAt(0)}`.toUpperCase()
+    : "";
+  const photoUri = customer?.photo && customer.photo.startsWith("http")
+    ? customer.photo
+    : undefined;
+
+  const handleMenuItemPress = (item: MenuItem): void => {
+    navigation.navigate(item.link as keyof RootStackParamList);
+  };
+
+  // Ligne de menu plate : tuile d'icône neutre + libellé serré + chevron
+  const MenuRow: React.FC<{ item: MenuItem; first: boolean }> = ({ item, first }) => {
+    const Icon = item.icon;
+    return (
+      <PressableScale
+        scaleTo={0.98}
+        onPress={() => handleMenuItemPress(item)}
+        className={`px-3.5 py-3 ${first
+? ""
+: "border-t border-background-100"}`}
+      >
+        <HStack className="items-center gap-3">
+          <View className="w-9 h-9 rounded-xl bg-background-100 items-center justify-center">
+            <Icon size={18} color={colors.icon} strokeWidth={1.8} />
+          </View>
+          <Text className="flex-1 text-typography-900 text-sm font-semibold">
+            {item.title}
+          </Text>
+          <ChevronRight size={18} color={colors.iconMuted} strokeWidth={2} />
+        </HStack>
+      </PressableScale>
     );
   };
 
-  const menuItems: MenuItem[] = [
-    { id: 1, title: "Personal Info", icon: User, color: "#F97316", link: "PersonalInfo" },
-    { id: 2, title: "Addresses", icon: MapPin, color: "#3B82F6", link: "Addresses" },
-    { id: 4, title: "Favourite", icon: Heart, color: "#A855F7", link: "Favourites" },
-    { id: 5, title: "Notifications", icon: Bell, color: "#EAB308", link: "Notifications" },
-    { id: 6, title: "Payment Method", icon: CreditCard, color: "#3B82F6", link: "PaymentMethods" },
-    { id: 7, title: "FAQs", icon: HelpCircle, color: "#F97316", link: "FAQs" },
-    { id: 8, title: "User Reviews", icon: Star, color: "#3B82F6", link: "UserReviews" },
-    { id: 9, title: "Settings", icon: Settings, color: "#3B82F6", link: "Settings" },
-    { id: 10, title: "Log Out", icon: LogOut, color: "#EF4444", link: "logout" },
-  ];
-
-  const handleMenuItemPress = (item: MenuItem): void => {
-    if (item.link === "logout") {
-      handleLogout();
-    } else if (item.link) {
-      navigation.navigate(item.link as keyof RootStackParamList);
-    }
-  };
-
-
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
-      <StatusBar barStyle="dark-content" backgroundColor="white" />
+    <View className="flex-1 bg-background-0">
+      <StatusBar barStyle="dark-content" />
 
-      {/* Header */}
-      <View className="bg-white border-b border-gray-100">
-        <HStack className="justify-between items-center px-6 py-4">
-          <TouchableOpacity
-            className="w-10 h-10 items-center justify-center rounded-xl bg-gray-50 active:bg-gray-100"
-            activeOpacity={0.7}
-          >
-            <ChevronLeft size={20} color="#1f2937" strokeWidth={2} />
-          </TouchableOpacity>
+      <ScreenHeader showNotification title="Profil" />
 
-          <Heading className="text-gray-900 text-lg font-bold">
-            Profile
-          </Heading>
-
-          <TouchableOpacity
-            className="w-10 h-10 items-center justify-center rounded-xl bg-gray-50 active:bg-gray-100"
-            activeOpacity={0.7}
-          >
-            <MoreHorizontal size={20} color="#1f2937" strokeWidth={2} />
-          </TouchableOpacity>
-        </HStack>
-      </View>
-
-      <ScrollView
+      <Animated.ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: 120 }}
       >
-        {/* Profile Section */}
-        <View className="px-6 pt-8 mb-8">
-          <HStack className="bg-white rounded-2xl p-6 items-center gap-4">
-            <View className="mb-4">
-              <Avatar size="xl" className="bg-orange-200">
-                <AvatarImage
-                  source={{
-                    uri: "https://avatar.iran.liara.run/public/28",
-                  }}
-                />
-                <AvatarFallbackText className="text-orange-600 text-2xl font-bold">
-                  VK
-                </AvatarFallbackText>
-              </Avatar>
+        {/* En-tête profil sobre — avatar sans ombre */}
+        <View className="px-5 pt-3 pb-5">
+          <HStack className="items-center bg-background-50 rounded-2xl p-4 gap-3.5">
+            <View className="w-14 h-14 rounded-full bg-primary-500 items-center justify-center overflow-hidden">
+              {photoUri
+                ? (
+                  <Image source={{ uri: photoUri }} className="w-full h-full" />
+                )
+                : (
+                  <Text
+                    className="text-lg font-bold"
+                    style={{ color: colors.onBrand }}
+                  >
+                    {initials}
+                  </Text>
+                )}
             </View>
 
-            <VStack>
-              <Text className="text-gray-900 text-xl font-bold mb-1">
-                Vishal Khadok
+            <VStack className="flex-1">
+              <Text
+                className="text-typography-900 text-base font-bold"
+                numberOfLines={1}
+              >
+                {fullName || "Bienvenue"}
               </Text>
-              <Text className="text-gray-500 text-sm font-medium">
-                I love fast food
-              </Text>
+              {customer?.phone
+                ? (
+                  <Text className="text-typography-500 text-2xs font-medium mt-0.5">
+                    {customer.phone}
+                  </Text>
+                )
+                : null}
             </VStack>
           </HStack>
         </View>
 
-        {/* Menu Items */}
-        <VStack className="px-6">
-          {menuItems.map((item, index) => (
-            <TouchableOpacity
-              key={item.id}
-              className="bg-white rounded-2xl p-4 mb-3 active:bg-gray-50"
-              activeOpacity={0.8}
-              onPress={() => handleMenuItemPress(item)}
-            >
-              <HStack className="items-center justify-between">
-                <HStack className="items-center flex-1">
-                  <View className="w-10 h-10 rounded-xl items-center justify-center mr-4 bg-gray-50">
-                    <item.icon size={18} color={item.color} strokeWidth={2} />
-                  </View>
-                  <Text className="text-gray-900 text-base font-semibold">
-                    {item.title}
-                  </Text>
-                </HStack>
-                <ChevronRight size={18} color="#9CA3AF" strokeWidth={2} />
-              </HStack>
-            </TouchableOpacity>
+        {/* Sections de menu groupées */}
+        <VStack className="px-5 gap-5">
+          {menuSections.map((section) => (
+            <VStack key={section.title} className="gap-2">
+              <Text className="text-typography-500 text-2xs font-semibold uppercase tracking-wider px-1">
+                {section.title}
+              </Text>
+              <VStack className="bg-background-50 rounded-2xl overflow-hidden">
+                {section.items.map((item, index) => (
+                  <MenuRow key={item.id} item={item} first={index === 0} />
+                ))}
+              </VStack>
+            </VStack>
           ))}
+
+          {/* Déconnexion — action destructive isolée */}
+          <PressableScale
+            scaleTo={0.98}
+            onPress={() => setShowLogout(true)}
+            className="bg-background-50 rounded-2xl px-3.5 py-3"
+          >
+            <HStack className="items-center gap-3">
+              <View className="w-9 h-9 rounded-xl bg-background-100 items-center justify-center">
+                <LogOut size={18} color={colors.danger} strokeWidth={1.8} />
+              </View>
+              <Text className="flex-1 text-danger text-sm font-semibold">
+                Déconnexion
+              </Text>
+            </HStack>
+          </PressableScale>
         </VStack>
-      </ScrollView>
-    </SafeAreaView>
+      </Animated.ScrollView>
+
+      <AppAlertConfirm
+        isOpen={showLogout}
+        onClose={() => setShowLogout(false)}
+        onConfirm={() => {
+          setShowLogout(false);
+          dispatch(logout());
+        }}
+        title="Déconnexion"
+        description="Tu veux vraiment te déconnecter ?"
+        confirmLabel="Se déconnecter"
+        action="negative"
+      />
+    </View>
   );
 };
 

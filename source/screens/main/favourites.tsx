@@ -1,28 +1,16 @@
 import React, { useState, useEffect } from "react";
-import {
-  ScrollView,
-  View,
-  TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-  Image,
-  Alert,
-} from "react-native";
-import {
-  Heart,
-  Star,
-  Clock,
-  MapPin,
-  HeartOff,
-  ChevronLeft,
-} from "lucide-react-native";
+import { ScrollView, View, Alert } from "react-native";
+import { Heart, Star, Clock, MapPin, HeartOff } from "lucide-react-native";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
-import { Heading } from "@/components/ui/heading";
-import SearchBar from "@/components/common/search-bar";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RouteProp } from "@react-navigation/native";
+import ScreenHeader from "@/components/common/screen-header";
+import SearchBar from "@/components/common/search-bar";
+import FoodImage from "@/components/common/food-image";
+import PressableScale from "@/components/common/pressable-scale";
+import { useTheme } from "@/theme";
 
 // Types
 interface FavoriteItem {
@@ -50,15 +38,16 @@ type RootStackParamList = {
 type FavouritesScreenNavigationProp = {
   navigation: StackNavigationProp<RootStackParamList, "Favourites">;
   route: RouteProp<RootStackParamList, "Favourites">;
-
 };
 
+type FilterKey = "all" | "restaurants" | "products";
 
 const FavouritesScreen: React.FC<FavouritesScreenNavigationProp> = ({ navigation }) => {
+  const { colors } = useTheme();
   const [searchQuery, setSearchQuery] = useState("");
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState<"all" | "restaurants" | "products">("all");
+  const [activeFilter, setActiveFilter] = useState<FilterKey>("all");
 
   // Mock data
   const mockFavorites: FavoriteItem[] = [
@@ -133,33 +122,32 @@ const FavouritesScreen: React.FC<FavouritesScreenNavigationProp> = ({ navigation
       setFavorites(mockFavorites);
       setLoading(false);
     }, 1000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const filteredFavorites = favorites.filter(item => {
-    const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         item.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesFilter = activeFilter === "all" ||
-                         (activeFilter === "restaurants" && item.type === "restaurant") ||
-                         (activeFilter === "products" && item.type === "product");
+  const filteredFavorites = favorites.filter((item) => {
+    const matchesSearch =
+      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      item.description.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter =
+      activeFilter === "all" ||
+      (activeFilter === "restaurants" && item.type === "restaurant") ||
+      (activeFilter === "products" && item.type === "product");
 
     return matchesSearch && matchesFilter;
   });
 
   const handleRemoveFavorite = (itemId: string, itemName: string) => {
-    Alert.alert(
-      "Retirer des favoris",
-      `Voulez-vous retirer "${itemName}" de vos favoris ?`,
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Retirer",
-          style: "destructive",
-          onPress: () => {
-            setFavorites(prev => prev.filter(item => item.id !== itemId));
-          },
+    Alert.alert("Retirer des favoris", `Voulez-vous retirer « ${itemName} » de vos favoris ?`, [
+      { text: "Annuler", style: "cancel" },
+      {
+        text: "Retirer",
+        style: "destructive",
+        onPress: () => {
+          setFavorites((prev) => prev.filter((item) => item.id !== itemId));
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const handleItemPress = (item: FavoriteItem) => {
@@ -170,281 +158,209 @@ const FavouritesScreen: React.FC<FavouritesScreenNavigationProp> = ({ navigation
     }
   };
 
-  const FilterButton: React.FC<{
-    filter: "all" | "restaurants" | "products";
-    label: string;
-    count: number;
-  }> = ({ filter, label, count }) => {
-    const isActive = activeFilter === filter;
-
-    return (
-      <TouchableOpacity
-        className={`px-4 py-2.5 rounded-2xl border-[1.5px] ${
-          isActive
-            ? "bg-orange-500 border-orange-500 shadow-lg shadow-orange-500/25"
-            : "bg-white border-gray-200"
-        }`}
-        onPress={() => setActiveFilter(filter)}
-        activeOpacity={0.8}
-      >
-        <HStack className="items-center gap-1.5">
-          <Text className={`text-[14px] font-semibold ${
-            isActive
-? "text-white"
-: "text-gray-700"
-          }`}>
-            {label}
-          </Text>
-          <View className={`px-1.5 py-0.5 rounded-md ${
-            isActive
-? "bg-white/20"
-: "bg-gray-100"
-          }`}>
-            <Text className={`text-[11px] font-bold ${
-              isActive
-? "text-white"
-: "text-gray-600"
-            }`}>
-              {count}
-            </Text>
-          </View>
-        </HStack>
-      </TouchableOpacity>
-    );
-  };
+  const FILTERS: { key: FilterKey; label: string; count: number }[] = [
+    { key: "all", label: "Tous", count: favorites.length },
+    {
+      key: "restaurants",
+      label: "Restaurants",
+      count: favorites.filter((item) => item.type === "restaurant").length,
+    },
+    {
+      key: "products",
+      label: "Produits",
+      count: favorites.filter((item) => item.type === "product").length,
+    },
+  ];
 
   const FavoriteCard: React.FC<{ item: FavoriteItem }> = ({ item }) => (
-    <TouchableOpacity
-      className="mb-5 active:scale-[0.98]"
-      activeOpacity={0.9}
-      onPress={() => handleItemPress(item)}
-    >
-      <View
-        className="bg-white rounded-3xl overflow-hidden"
-        style={{
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.06,
-          shadowRadius: 12,
-          elevation: 3,
-        }}
-      >
-        {/* Image Container */}
-        <View className="h-44 bg-gray-200 relative overflow-hidden">
-          <Image
-            source={{ uri: item.image }}
-            className="w-full h-full"
-            resizeMode="cover"
-          />
+    <PressableScale scaleTo={0.98} className="mb-3" onPress={() => handleItemPress(item)}>
+      <VStack className="bg-background-50 rounded-2xl overflow-hidden">
+        <View className="relative" style={{ aspectRatio: 16 / 9 }}>
+          <FoodImage uri={item.image} className="w-full h-full" />
 
-          {/* Promoted Badge */}
-          {item.isPromoted && (
-            <View className="absolute top-3 left-3 bg-orange-500 px-2.5 py-1 rounded-lg shadow-lg shadow-orange-500/30">
-              <Text className="text-white text-[11px] font-bold">
-                SPONSORISÉ
-              </Text>
+          {item.isPromoted
+? (
+            <View className="absolute top-2.5 left-2.5 rounded-full bg-black/45 px-2 py-0.5">
+              <Text className="text-white text-2xs font-bold">Sponsorisé</Text>
             </View>
-          )}
+          )
+: null}
 
-          {/* Heart Button */}
-          <TouchableOpacity
-            className="absolute top-3 right-3 w-9 h-9 bg-white/90 rounded-full items-center justify-center shadow-lg active:scale-90"
+          <PressableScale
+            scaleTo={0.85}
+            hitSlop={8}
             onPress={() => handleRemoveFavorite(item.id, item.name)}
-            activeOpacity={0.8}
+            className="absolute top-2.5 right-2.5 w-9 h-9 rounded-full bg-black/45 items-center justify-center"
+            accessibilityRole="button"
+            accessibilityLabel="Retirer des favoris"
           >
-            <Heart size={16} color="#EF4444" fill="#EF4444" strokeWidth={2} />
-          </TouchableOpacity>
+            <Heart size={16} color={colors.danger} fill={colors.danger} strokeWidth={2} />
+          </PressableScale>
 
-          <View className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
+          <View className="absolute bottom-2.5 left-2.5 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+            <Star size={10} color={colors.star} fill={colors.star} strokeWidth={0} />
+            <Text className="text-white text-2xs font-bold">{item.rating}</Text>
+          </View>
         </View>
 
-        {/* Card Content */}
-        <View className="p-5">
-          <HStack className="justify-between items-start mb-1.5">
-            <Text className="text-gray-900 text-lg font-bold leading-6 flex-1 mr-3">
+        <VStack className="px-3.5 py-3 gap-1">
+          <HStack className="items-start justify-between gap-3">
+            <Text className="text-typography-900 text-sm font-bold flex-1" numberOfLines={1}>
               {item.name}
             </Text>
-            {item.price && (
-              <VStack className="items-end">
-                <Text className="text-orange-500 text-[16px] font-bold">
-                  {item.price}
-                </Text>
-                {item.originalPrice && (
-                  <Text className="text-gray-400 text-[13px] line-through">
+            {item.price
+? (
+              <HStack className="items-center gap-1.5">
+                <Text className="text-primary-500 text-sm font-bold">{item.price}</Text>
+                {item.originalPrice
+? (
+                  <Text className="text-typography-400 text-2xs line-through">
                     {item.originalPrice}
                   </Text>
-                )}
-              </VStack>
-            )}
+                )
+: null}
+              </HStack>
+            )
+: null}
           </HStack>
 
-          <Text className="text-gray-500 text-[13px] font-medium mb-3 leading-5">
+          <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
             {item.description}
           </Text>
 
-          {/* Category Badge */}
-          <View className="bg-gray-100 self-start px-3 py-1 rounded-full mb-4">
-            <Text className="text-gray-700 text-[12px] font-medium">
-              {item.category}
-            </Text>
-          </View>
-
-          {/* Stats Row */}
-          <HStack className="items-center justify-between">
-            <HStack className="items-center">
-              {/* Rating */}
-              <View className="bg-amber-50 rounded-full px-3 py-1.5 mr-3">
-                <HStack className="items-center">
-                  <Star size={13} color="#f59e0b" fill="#f59e0b" strokeWidth={0} />
-                  <Text className="text-amber-700 font-bold ml-1.5 text-sm">
-                    {item.rating}
-                  </Text>
-                </HStack>
-              </View>
-
-              {/* Delivery Time */}
-              <View className="bg-gray-50 rounded-full px-3 py-1.5 mr-3">
-                <HStack className="items-center">
-                  <Clock size={12} color="#6b7280" strokeWidth={1.8} />
-                  <Text className="text-gray-600 text-sm font-semibold ml-1.5">
-                    {item.deliveryTime} min
-                  </Text>
-                </HStack>
-              </View>
-            </HStack>
-
-            {/* Distance */}
-            <View className="bg-orange-50 px-3 py-1.5 rounded-full">
-              <HStack className="items-center">
-                <MapPin size={12} color="#EA580C" strokeWidth={1.8} />
-                <Text className="text-orange-600 text-sm font-semibold ml-1.5">
-                  {item.distance}
-                </Text>
-              </HStack>
+          <HStack className="items-center gap-3 mt-1.5">
+            <View className="rounded-full bg-background-100 px-2 py-0.5">
+              <Text className="text-typography-600 text-2xs font-medium">{item.category}</Text>
             </View>
+            <HStack className="items-center gap-1">
+              <Clock size={12} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">
+                {item.deliveryTime} min
+              </Text>
+            </HStack>
+            <HStack className="items-center gap-1">
+              <MapPin size={12} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">{item.distance}</Text>
+            </HStack>
           </HStack>
-        </View>
-      </View>
-    </TouchableOpacity>
+        </VStack>
+      </VStack>
+    </PressableScale>
   );
 
   const EmptyState: React.FC = () => (
-    <View className="flex-1 items-center justify-center px-8 py-12">
-      <View className="w-24 h-24 bg-gray-100 rounded-full items-center justify-center mb-6">
-        <HeartOff size={32} color="#6b7280" strokeWidth={1.5} />
+    <View className="items-center justify-center px-8 pt-16">
+      <View className="w-16 h-16 rounded-2xl bg-background-50 items-center justify-center mb-4">
+        <HeartOff size={28} color={colors.iconMuted} strokeWidth={1.8} />
       </View>
-
-      <Heading className="text-gray-900 font-bold mb-3 text-center">
+      <Text className="text-typography-900 text-base font-bold text-center mb-1">
         Aucun favori trouvé
-      </Heading>
-
-      <Text className="text-gray-500 text-[15px] text-center leading-6">
+      </Text>
+      <Text className="text-typography-500 text-sm text-center leading-5 max-w-xs">
         {searchQuery
-          ? `Aucun résultat pour "${searchQuery}". Essayez un autre terme de recherche.`
-          : "Vous n'avez pas encore ajouté de favoris. Explorez nos restaurants et produits !"
-        }
+          ? `Rien ne correspond à « ${searchQuery} ». Essaie un autre terme.`
+          : "Tu n'as pas encore de favori. Explore nos restaurants et plats pour en ajouter."}
       </Text>
     </View>
   );
 
   if (loading) {
     return (
-      <SafeAreaView className="flex-1 bg-gray-50">
-        <StatusBar barStyle="dark-content" backgroundColor="#f9fafb" />
+      <View className="flex-1 bg-background-0">
+        <ScreenHeader showNotification title="Mes favoris" onBack={() => navigation.goBack()} />
         <View className="flex-1 items-center justify-center">
-          <Text className="text-gray-500 text-[16px]">Chargement...</Text>
+          <Text className="text-typography-500 text-sm">Chargement...</Text>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
-      <StatusBar barStyle="dark-content" backgroundColor="#f9fafb" />
+    <View className="flex-1 bg-background-0">
+      <ScreenHeader showNotification
+        title="Mes favoris"
+        subtitle={`${favorites.length} favori${favorites.length > 1
+? "s"
+: ""}`}
+        onBack={() => navigation.goBack()}
+      />
 
-      {/* Header */}
-      <View className="bg-white border-b border-gray-100">
-        <VStack className="px-5 py-4 gap-4">
-          <HStack className="justify-between items-center mb-2">
-          <TouchableOpacity
-            className="w-10 h-10 bg-white/95 backdrop-blur-xl rounded-2xl items-center justify-center shadow-xl border border-white/20 active:scale-95"
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.85}
-            style={{
-              shadowColor: "#000",
-              shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: 0.15,
-              shadowRadius: 12,
-            }}
-          >
-            <ChevronLeft size={22} color="#1f2937" strokeWidth={2.5} />
-          </TouchableOpacity>
-            <Heading className="text-gray-900 font-bold">
-              Mes Favoris
-            </Heading>
-            <View className="bg-orange-100 px-3 py-1.5 rounded-lg">
-              <Text className="text-orange-600 text-[13px] font-bold">
-                {favorites.length}
-              </Text>
-            </View>
-          </HStack>
+      <ScrollView
+        className="flex-1"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 24 }}
+      >
+        <View className="px-5 pt-3">
+          <SearchBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Rechercher dans mes favoris"
+          />
+        </View>
 
-          {/* Search Bar */}
-          <View className="relative">
-           <SearchBar />
-          </View>
-
-          {/* Filter Buttons */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingRight: 20 }}
-            className="flex-row -mx-1"
-          >
-            <View className="px-1">
-              <FilterButton
-                filter="all"
-                label="Tous"
-                count={favorites.length}
-              />
-            </View>
-            <View className="px-1">
-              <FilterButton
-                filter="restaurants"
-                label="Restaurants"
-                count={favorites.filter(item => item.type === "restaurant").length}
-              />
-            </View>
-            <View className="px-1">
-              <FilterButton
-                filter="products"
-                label="Produits"
-                count={favorites.filter(item => item.type === "product").length}
-              />
-            </View>
-          </ScrollView>
-        </VStack>
-      </View>
-
-      {/* Content */}
-      {filteredFavorites.length === 0
-? (
-        <EmptyState />
-      )
-: (
         <ScrollView
-          className="flex-1"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 20 }}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
+          className="mt-4 mb-5"
         >
-          <View className="px-5 pt-6">
+          {FILTERS.map((filter) => {
+            const active = activeFilter === filter.key;
+            return (
+              <PressableScale
+                key={filter.key}
+                scaleTo={0.95}
+                onPress={() => setActiveFilter(filter.key)}
+                className={`flex-row items-center gap-2 px-4 h-9 rounded-full ${
+                  active
+? "bg-primary-500"
+: "bg-background-50"
+                }`}
+              >
+                <Text
+                  className={`text-xs font-semibold ${
+                    active
+? "text-white"
+: "text-typography-600"
+                  }`}
+                >
+                  {filter.label}
+                </Text>
+                <View
+                  className={`px-1.5 py-0.5 rounded-full ${
+                    active
+? "bg-white/20"
+: "bg-background-100"
+                  }`}
+                >
+                  <Text
+                    className={`text-2xs font-bold ${
+                      active
+? "text-white"
+: "text-typography-500"
+                    }`}
+                  >
+                    {filter.count}
+                  </Text>
+                </View>
+              </PressableScale>
+            );
+          })}
+        </ScrollView>
+
+        {filteredFavorites.length > 0
+? (
+          <View className="px-5">
             {filteredFavorites.map((item) => (
               <FavoriteCard key={item.id} item={item} />
             ))}
           </View>
-        </ScrollView>
-      )}
-    </SafeAreaView>
+        )
+: (
+          <EmptyState />
+        )}
+      </ScrollView>
+    </View>
   );
 };
 
