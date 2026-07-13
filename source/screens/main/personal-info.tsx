@@ -5,13 +5,14 @@ import {
   StatusBar,
   ActivityIndicator,
 } from "react-native";
-import { User, Phone, Edit3, Save } from "lucide-react-native";
+import { User, Phone, RotateCcw, Save } from "lucide-react-native";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
 import { Input, InputField, InputSlot, InputIcon } from "@/components/ui/input";
 import { Button, ButtonText, ButtonIcon } from "@/components/ui/button";
 import { Avatar, AvatarFallbackText, AvatarImage } from "@/components/ui/avatar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useToast, Toast, ToastTitle } from "@/components/ui/toast";
 import { AppAlertConfirm } from "@/components/common/app-alert-confirm";
 import { AppAlertSuccess } from "@/components/common/app-alert-success";
@@ -79,28 +80,30 @@ const emptyForm: ProfileForm = { firstname: "", lastname: "", phone: "" };
 const PersonalInfoScreen: React.FC = () => {
   const navigation = useNavigation<PersonalInfoScreenNavigationProp>();
   const { colors, statusBarStyle } = useTheme();
+  const insets = useSafeAreaInsets();
   const { userId, customer } = useAppSelector((state) => state.auth);
 
   const { isLoading, isFetching } = useGetCustomerProfileQuery(userId ?? skipToken);
   const [updateProfile, { isLoading: isSaving }] = useUpdateCustomerProfileMutation();
 
-  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [hydrated, setHydrated] = useState<boolean>(false);
   const [focusedField, setFocusedField] = useState<keyof ProfileForm | null>(null);
   const [showConfirm, setShowConfirm] = useState<boolean>(false);
   const [showSuccess, setShowSuccess] = useState<boolean>(false);
   const [form, setForm] = useState<ProfileForm>(emptyForm);
   const toast = useToast();
 
-  // Garde le formulaire aligné sur le store tant qu'on n'édite pas.
+  // Pré-remplit une fois avec les infos du store, puis laisse l'utilisateur éditer.
   useEffect(() => {
-    if (customer && !isEditing) {
+    if (customer && !hydrated) {
       setForm({
         firstname: customer.firstname,
         lastname: customer.lastname,
         phone: customer.phone,
       });
+      setHydrated(true);
     }
-  }, [customer, isEditing]);
+  }, [customer, hydrated]);
 
   const notify = (message: string, action: "success" | "error"): void => {
     toast.show({
@@ -139,7 +142,6 @@ const PersonalInfoScreen: React.FC = () => {
         phone: form.phone.trim(),
       }).unwrap();
       setShowConfirm(false);
-      setIsEditing(false);
       setShowSuccess(true);
     } catch {
       setShowConfirm(false);
@@ -147,7 +149,7 @@ const PersonalInfoScreen: React.FC = () => {
     }
   };
 
-  const handleCancel = (): void => {
+  const handleReset = (): void => {
     if (customer) {
       setForm({
         firstname: customer.firstname,
@@ -156,8 +158,13 @@ const PersonalInfoScreen: React.FC = () => {
       });
     }
     setFocusedField(null);
-    setIsEditing(false);
   };
+
+  const isDirty = customer
+    ? form.firstname !== customer.firstname ||
+      form.lastname !== customer.lastname ||
+      form.phone !== customer.phone
+    : false;
 
   const initials = customer
     ? `${customer.firstname.charAt(0)}${customer.lastname.charAt(0)}`.toUpperCase()
@@ -178,64 +185,73 @@ const PersonalInfoScreen: React.FC = () => {
     <View className="flex-1 bg-background-0">
       <StatusBar barStyle={statusBarStyle} backgroundColor="transparent" translucent />
 
-      <ScreenHeader showNotification
+      <ScreenHeader
+        showNotification
         title="Informations personnelles"
         onBack={() => navigation.goBack()}
-        rightIcon={Edit3}
-        onRightPress={() => setIsEditing((prev) => !prev)}
-        rightDisabled={isSaving || !customer}
       />
 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: 24 }}
       >
         {/* Identité : avatar plat + nom compact */}
         <View className="items-center pt-6 pb-7">
-          <Avatar size="xl" className="bg-primary-500">
+          <Avatar size="2xl" className="bg-primary-500">
             {photoUri && <AvatarImage source={{ uri: photoUri }} />}
             <AvatarFallbackText style={{ color: colors.onBrand }} className="font-bold">
               {initials}
             </AvatarFallbackText>
           </Avatar>
 
-          <Text className="text-typography-900 text-base font-bold mt-3">
+          <Text className="text-typography-900 text-lg font-bold mt-3.5">
             {customer
 ? `${customer.firstname} ${customer.lastname}`
 : ""}
           </Text>
-          <Text className="text-typography-400 text-sm font-medium mt-0.5">
-            {customer?.phone}
-          </Text>
+          {isFetching
+? (
+            <View className="mt-1">
+              <ActivityIndicator size="small" color={colors.brand} />
+            </View>
+          )
+: (
+            <Text className="text-typography-400 text-sm font-medium mt-0.5">
+              {customer?.phone}
+            </Text>
+          )}
         </View>
 
-        <View className="h-px bg-background-100 mx-5" />
+        {/* Champs de profil — éditables directement */}
+        <View className="px-5 pt-2">
+          <Text className="text-2xs font-bold uppercase tracking-wider text-typography-400 mb-4">
+            Coordonnées
+          </Text>
 
-        {/* Champs de profil */}
-        <View className="px-5 pt-6">
           {formFields.map((field) => {
             const isFocused = focusedField === field.id;
             const iconColor = isFocused
 ? colors.brand
 : colors.iconMuted;
             return (
-              <View key={field.id} className="mb-5">
-                <Text className="text-2xs font-semibold uppercase tracking-wider text-typography-400 mb-2">
+              <View key={field.id} className="mb-4">
+                <Text className="text-xs font-semibold text-typography-500 mb-2">
                   {field.label}
                 </Text>
 
                 <Input
                   variant="outline"
-                  size="lg"
-                  isDisabled={!isEditing || isSaving}
-                  className={`bg-background-50 rounded-xl border ${
+                  size="xl"
+                  isDisabled={isSaving}
+                  className={`bg-background-50 rounded-2xl border ${
                     isFocused
 ? "border-primary-500"
 : "border-background-50"
                   }`}
                 >
-                  <InputSlot className="pl-3.5">
+                  <InputSlot className="pl-4">
                     <InputIcon as={field.icon} size="md" style={{ color: iconColor }} />
                   </InputSlot>
                   <InputField
@@ -251,49 +267,49 @@ const PersonalInfoScreen: React.FC = () => {
                     autoCapitalize={field.type === "phone"
 ? "none"
 : "words"}
-                    className="text-sm text-typography-900 font-medium"
+                    className="text-base text-typography-900 font-medium"
                   />
                 </Input>
               </View>
             );
           })}
         </View>
-
-        {/* Actions d'édition */}
-        {isEditing && (
-          <View className="px-5 pt-1">
-            <HStack className="gap-3">
-              <Button
-                variant="outline"
-                size="lg"
-                className="flex-1 border-background-100 rounded-xl h-14"
-                onPress={handleCancel}
-                isDisabled={isSaving}
-              >
-                <ButtonText className="text-typography-700 font-semibold">
-                  Annuler
-                </ButtonText>
-              </Button>
-
-              <Button
-                size="lg"
-                className="flex-1 bg-primary-500 rounded-xl h-14"
-                onPress={requestSave}
-                isDisabled={isSaving}
-              >
-                <ButtonIcon as={Save} size="sm" className="mr-2 text-white" />
-                <ButtonText className="text-white font-semibold">Enregistrer</ButtonText>
-              </Button>
-            </HStack>
-          </View>
-        )}
-
-        {isFetching && !isEditing && (
-          <View className="items-center pt-4">
-            <ActivityIndicator size="small" color={colors.brand} />
-          </View>
-        )}
       </ScrollView>
+
+      {/* Barre d'action collée en bas */}
+      <View
+        style={{ paddingBottom: insets.bottom + 12 }}
+        className="px-5 pt-3 border-t border-background-100 bg-background-0"
+      >
+        <HStack className="gap-3">
+          {isDirty && (
+            <Button
+              variant="outline"
+              size="xl"
+              className="border-background-100 rounded-2xl h-14 px-5"
+              onPress={handleReset}
+              isDisabled={isSaving}
+              accessibilityLabel="Réinitialiser"
+            >
+              <ButtonIcon as={RotateCcw} size="sm" style={{ color: colors.iconMuted }} />
+            </Button>
+          )}
+
+          <Button
+            size="xl"
+            className="flex-1 bg-primary-500 rounded-2xl h-14"
+            onPress={requestSave}
+            isDisabled={isSaving || !isDirty}
+          >
+            <ButtonIcon as={Save} size="sm" className="mr-2 text-white" />
+            <ButtonText className="text-white text-base font-semibold">
+              {isDirty
+? "Enregistrer"
+: "À jour"}
+            </ButtonText>
+          </Button>
+        </HStack>
+      </View>
 
       <AppAlertConfirm
         isOpen={showConfirm}
