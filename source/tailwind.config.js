@@ -176,10 +176,20 @@ module.exports = {
         },
       },
       fontFamily: {
+        // Chaque nom de graisse pointe vers le fichier Montserrat correspondant.
+        // React Native ne synthétise pas le gras : sans ce mapping, `font-bold`
+        // & co retombent sur la police système au lieu de Montserrat.
+        sans: "Montserrat_400Regular",
         heading: "Montserrat_700Bold",
         body: "Montserrat_400Regular",
         button: "Montserrat_600SemiBold",
         mono: "Montserrat_400Regular",
+        light: "Montserrat_300Light",
+        medium: "Montserrat_500Medium",
+        semibold: "Montserrat_600SemiBold",
+        bold: "Montserrat_700Bold",
+        extrabold: "Montserrat_800ExtraBold",
+        black: "Montserrat_900Black",
         jakarta: ["var(--font-plus-jakarta-sans)"],
         roboto: ["var(--font-roboto)"],
         code: ["var(--font-source-code-pro)"],
