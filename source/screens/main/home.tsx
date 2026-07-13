@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { ScrollView, View, SafeAreaView, StatusBar, Pressable } from "react-native";
 import Animated from "react-native-reanimated";
 import {
@@ -8,11 +8,7 @@ import {
   Clock,
   ChevronRight,
   UtensilsCrossed,
-  Beef,
-  Pizza,
-  Fish,
-  Soup,
-  IceCream,
+  Globe,
   Plus,
   Flame,
   ThumbsUp,
@@ -24,8 +20,10 @@ import { VStack } from "@/components/ui/vstack";
 import FoodImage from "@/components/common/food-image";
 import PressableScale from "@/components/common/pressable-scale";
 import AppHeader from "@/components/common/app-header";
+import CountryFlag from "@/components/common/country-flag";
 import { products } from "@/mocks/products";
 import { restaurants } from "@/mocks/restaurants";
+import { countries } from "@/mocks/countries";
 import { Product } from "@/types/product";
 import { Restaurant } from "@/types/restaurant";
 import { useNavigation } from "@react-navigation/native";
@@ -33,17 +31,6 @@ import { StackNavigation } from "@/types/navigation";
 import { useAppSelector } from "@/store/hooks";
 import { useTheme } from "@/theme";
 import { useTabBarScrollHandler } from "@/components/common/tab-bar/scroll-context";
-
-type Category = { id: number; name: string; icon: LucideIcon };
-
-const CATEGORIES: Category[] = [
-  { id: 1, name: "Tout", icon: UtensilsCrossed },
-  { id: 2, name: "Burger", icon: Beef },
-  { id: 3, name: "Pizza", icon: Pizza },
-  { id: 4, name: "Sushi", icon: Fish },
-  { id: 5, name: "Pâtes", icon: Soup },
-  { id: 6, name: "Dessert", icon: IceCream },
-];
 
 /** Titre de section : icône accent + libellé, action « Voir tout » discrète. */
 const SectionHeader: React.FC<{ title: string; icon: LucideIcon; onSeeAll?: () => void }> = ({
@@ -72,34 +59,20 @@ const SectionHeader: React.FC<{ title: string; icon: LucideIcon; onSeeAll?: () =
   );
 };
 
-/** Chip catégorie plat : tuile plate, teintée si active. */
-const CategoryChip: React.FC<{ category: Category; active: boolean; onPress: () => void }> = ({
-  category,
-  active,
+/** Chip pays : drapeau monochrome (line-art noir) dans le carré, nom dessous. */
+const CountryChip: React.FC<{ name: string; code: string; onPress: () => void }> = ({
+  name,
+  code,
   onPress,
 }) => {
   const { colors } = useTheme();
-  const Icon = category.icon;
   return (
-    <PressableScale scaleTo={0.94} onPress={onPress} className="items-center gap-2 w-[62px]">
-      <View
-        className={`w-14 h-14 rounded-2xl items-center justify-center ${
-          active
-? "bg-primary-500"
-: "bg-background-50"
-        }`}
-      >
-        <Icon size={22} color={active
-? colors.onBrand
-: colors.icon} strokeWidth={2} />
+    <PressableScale scaleTo={0.94} onPress={onPress} className="items-center gap-2 w-[64px]">
+      <View className="w-14 h-14 rounded-2xl bg-background-50 items-center justify-center">
+        <CountryFlag code={code} color={colors.icon} size={30} />
       </View>
-      <Text
-        className={`text-2xs ${active
-? "text-typography-900 font-bold"
-: "text-typography-600 font-medium"}`}
-        numberOfLines={1}
-      >
-        {category.name}
+      <Text className="text-typography-700 text-2xs font-medium" numberOfLines={1}>
+        {name}
       </Text>
     </PressableScale>
   );
@@ -216,12 +189,13 @@ const HomeScreen = () => {
   const navigation = useNavigation<StackNavigation>();
   const { statusBarStyle, colors } = useTheme();
   const customer = useAppSelector((state) => state.auth.customer);
-  const [activeCategory, setActiveCategory] = useState<number>(1);
   const onScroll = useTabBarScrollHandler();
 
   const firstName = customer?.firstname?.trim();
 
   const goSearch = () => navigation.navigate("Main", { screen: "Search" });
+  const goCountry = (countryId: number) =>
+    navigation.navigate("Main", { screen: "CategoriesDetails", params: { countryId } });
   const goFoodDetails = () => navigation.navigate("Main", { screen: "FoodDetails" });
   const goRestaurant = () => navigation.navigate("Main", { screen: "RestaurantDetails" });
 
@@ -262,22 +236,28 @@ const HomeScreen = () => {
           </Pressable>
         </View>
 
-        {/* Catégories */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}
-          className="mb-7"
-        >
-          {CATEGORIES.map((category) => (
-            <CategoryChip
-              key={category.id}
-              category={category}
-              active={category.id === activeCategory}
-              onPress={() => setActiveCategory(category.id)}
-            />
-          ))}
-        </ScrollView>
+        {/* Cuisines du monde : les pays */}
+        <View className="mb-7">
+          <SectionHeader
+            title="Cuisines du monde"
+            icon={Globe}
+            onSeeAll={() => navigation.navigate("Main", { screen: "AllCategories" })}
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 20, gap: 16 }}
+          >
+            {countries.map((country) => (
+              <CountryChip
+                key={country.id}
+                name={country.name}
+                code={country.code}
+                onPress={() => goCountry(country.id)}
+              />
+            ))}
+          </ScrollView>
+        </View>
 
         {/* Plats populaires */}
         <View className="mb-7">
