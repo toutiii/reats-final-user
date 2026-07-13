@@ -1,10 +1,8 @@
 import React, { useState } from "react";
-import { ScrollView, View, Switch, Alert, Image, StatusBar } from "react-native";
+import { ScrollView, View, Switch, Alert, StatusBar, Linking, Share } from "react-native";
 import {
   ChevronRight,
-  User,
   Bell,
-  CreditCard,
   HelpCircle,
   MessageSquare,
   MapPin,
@@ -14,7 +12,6 @@ import {
   Smartphone,
   Star,
   Share2,
-  LogOut,
   Settings as SettingsIcon,
   LucideIcon,
 } from "lucide-react-native";
@@ -49,14 +46,10 @@ interface SettingSectionData {
 
 type RootStackParamList = {
   Settings: undefined;
-  Profile: undefined;
-  Notifications: undefined;
-  PaymentMethods: undefined;
-  Security: undefined;
   Help: undefined;
   About: undefined;
   Language: undefined;
-  Addresses: undefined;
+  Contact: undefined;
 };
 
 type SettingsScreenNavigationProp = {
@@ -75,25 +68,14 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
   const [soundEffects, setSoundEffects] = useState(true);
   const [locationServices, setLocationServices] = useState(true);
 
-  // Données utilisateur mockées
-  const userData = {
-    name: "Marie Dubois",
-    email: "marie.dubois@email.com",
-    avatar: "https://avatar.iran.liara.run/public/29",
-    memberSince: "Membre depuis janv. 2023",
+  const handleRate = () => {
+    Linking.openURL("https://apps.apple.com/app/reats").catch(() => undefined);
   };
 
-  const handleLogout = () => {
-    Alert.alert("Déconnexion", "Es-tu sûr de vouloir te déconnecter ?", [
-      { text: "Annuler", style: "cancel" },
-      {
-        text: "Déconnexion",
-        style: "destructive",
-        onPress: () => {
-          // Logique de déconnexion
-        },
-      },
-    ]);
+  const handleShare = () => {
+    Share.share({
+      message: "Découvre reats, le meilleur des cuisines du monde livré chez toi : https://reats.app",
+    }).catch(() => undefined);
   };
 
   const handleDeleteAccount = () => {
@@ -113,38 +95,8 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
     );
   };
 
-  // Configuration des sections
+  // Configuration des sections — uniquement des réglages d'app (le compte vit dans Profil)
   const settingSections: SettingSectionData[] = [
-    {
-      id: "account",
-      title: "Compte",
-      options: [
-        {
-          id: "profile",
-          title: "Profil personnel",
-          subtitle: "Modifier tes informations",
-          icon: User,
-          type: "navigation",
-          onPress: () => navigation.navigate("Profile"),
-        },
-        {
-          id: "addresses",
-          title: "Mes adresses",
-          subtitle: "Gérer tes adresses de livraison",
-          icon: MapPin,
-          type: "navigation",
-          onPress: () => navigation.navigate("Addresses"),
-        },
-        {
-          id: "payment",
-          title: "Moyens de paiement",
-          subtitle: "Cartes et portefeuilles",
-          icon: CreditCard,
-          type: "navigation",
-          onPress: () => navigation.navigate("PaymentMethods"),
-        },
-      ],
-    },
     {
       id: "notifications",
       title: "Notifications",
@@ -234,13 +186,11 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
         {
           id: "contact",
           title: "Nous contacter",
-          subtitle: "Support client 24/7",
+          subtitle: "Support client 7j/7",
           icon: MessageSquare,
           type: "navigation",
           showBadge: true,
-          onPress: () => {
-            // Ouverture du support (à brancher)
-          },
+          onPress: () => navigation.navigate("Contact"),
         },
         {
           id: "rate",
@@ -248,9 +198,7 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
           subtitle: "Donne ton avis sur l'App Store",
           icon: Star,
           type: "navigation",
-          onPress: () => {
-            // Redirection vers le store (à brancher)
-          },
+          onPress: handleRate,
         },
         {
           id: "share",
@@ -258,9 +206,7 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
           subtitle: "Invite tes amis",
           icon: Share2,
           type: "navigation",
-          onPress: () => {
-            // Partage de l'application (à brancher)
-          },
+          onPress: handleShare,
         },
         {
           id: "about",
@@ -269,20 +215,6 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
           icon: SettingsIcon,
           type: "navigation",
           onPress: () => navigation.navigate("About"),
-        },
-      ],
-    },
-    {
-      id: "account_actions",
-      title: "Actions du compte",
-      options: [
-        {
-          id: "logout",
-          title: "Déconnexion",
-          icon: LogOut,
-          type: "action",
-          destructive: true,
-          onPress: handleLogout,
         },
       ],
     },
@@ -370,36 +302,8 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingTop: 12, paddingBottom: 40 }}
       >
-        {/* En-tête utilisateur sobre — sans ombre */}
-        <View className="px-5 pt-3 pb-5">
-          <PressableScale
-            scaleTo={0.99}
-            onPress={() => navigation.navigate("Profile")}
-            className="bg-background-50 rounded-2xl p-4"
-          >
-            <HStack className="items-center gap-3.5">
-              <Image
-                source={{ uri: userData.avatar }}
-                className="w-14 h-14 rounded-full"
-              />
-              <VStack className="flex-1">
-                <Text className="text-typography-900 text-base font-bold" numberOfLines={1}>
-                  {userData.name}
-                </Text>
-                <Text className="text-typography-500 text-2xs font-medium mt-0.5" numberOfLines={1}>
-                  {userData.email}
-                </Text>
-                <Text className="text-primary-500 text-2xs font-semibold mt-0.5">
-                  {userData.memberSince}
-                </Text>
-              </VStack>
-              <ChevronRight size={18} color={colors.iconMuted} strokeWidth={2} />
-            </HStack>
-          </PressableScale>
-        </View>
-
         {/* Sections de réglages groupées */}
         <VStack className="px-5 gap-5">
           {settingSections.map((section) => (

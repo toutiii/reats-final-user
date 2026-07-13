@@ -28,6 +28,10 @@ export type MainStackParamList = {
   Settings: undefined;
   FAQs: undefined;
   UserReviews: undefined;
+  Language: undefined;
+  Help: undefined;
+  Contact: undefined;
+  About: undefined;
 };
 
 export type AuthStackParamList = {
