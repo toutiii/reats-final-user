@@ -75,6 +75,78 @@ const EXTRAS: Extra[] = [
   },
 ];
 
+/** Upsell : desserts et boissons proposés dans le tunnel d'ajout au panier. */
+type Upsell = { id: string; cartId: number; name: string; price: number; image: string };
+
+const DESSERTS: Upsell[] = [
+  {
+    id: "tiramisu",
+    cartId: 9001,
+    name: "Tiramisu",
+    price: 4.5,
+    image: "https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?w=300&h=300&fit=crop&q=80",
+  },
+  {
+    id: "fondant",
+    cartId: 9002,
+    name: "Fondant chocolat",
+    price: 4.9,
+    image: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c?w=300&h=300&fit=crop&q=80",
+  },
+  {
+    id: "cheesecake",
+    cartId: 9003,
+    name: "Cheesecake",
+    price: 4.2,
+    image: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=300&h=300&fit=crop&q=80",
+  },
+  {
+    id: "cookie",
+    cartId: 9004,
+    name: "Cookie maison",
+    price: 2.5,
+    image: "https://images.unsplash.com/photo-1499636136210-6f4ee915583e?w=300&h=300&fit=crop&q=80",
+  },
+];
+
+const DRINKS: Upsell[] = [
+  {
+    id: "coca",
+    cartId: 9101,
+    name: "Coca-Cola",
+    price: 2.5,
+    image: "https://images.unsplash.com/photo-1554866585-cd94860890b7?w=300&h=300&fit=crop&q=80",
+  },
+  {
+    id: "limonade",
+    cartId: 9102,
+    name: "Limonade maison",
+    price: 3.2,
+    image: "https://images.unsplash.com/photo-1621263764928-df1444c5e859?w=300&h=300&fit=crop&q=80",
+  },
+  {
+    id: "jus",
+    cartId: 9103,
+    name: "Jus d'orange",
+    price: 3,
+    image: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?w=300&h=300&fit=crop&q=80",
+  },
+  {
+    id: "eau",
+    cartId: 9104,
+    name: "Eau minérale",
+    price: 1.8,
+    image: "https://images.unsplash.com/photo-1560023907-5f339617ea30?w=300&h=300&fit=crop&q=80",
+  },
+];
+
+/** Étapes du tunnel d'ajout au panier. */
+const STEPS = [
+  { title: "Personnalise", subtitle: "Ajoute des suppléments à ton plat" },
+  { title: "Un dessert pour finir ?", subtitle: "Termine sur une note sucrée" },
+  { title: "Et une boisson ?", subtitle: "De quoi accompagner ton repas" },
+];
+
 type TabsParamList = {
   Home: undefined;
   Cart: { paddingBottom: boolean };
@@ -104,8 +176,23 @@ const FoodDetailsScreen: React.FC = () => {
   const [isFavorite, setIsFavorite] = useState<boolean>(false);
   const [selectedSizeId, setSelectedSizeId] = useState<string>("14");
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
+  const [selectedUpsells, setSelectedUpsells] = useState<string[]>([]);
   const [showExtrasSheet, setShowExtrasSheet] = useState<boolean>(false);
+  const [step, setStep] = useState<number>(0);
   const [note, setNote] = useState<string>("");
+
+  const openSheet = () => {
+    setStep(0);
+    setShowExtrasSheet(true);
+  };
+  const nextStep = () => setStep((s) => Math.min(2, s + 1));
+  const prevStep = () => {
+    if (step === 0) {
+      setShowExtrasSheet(false);
+    } else {
+      setStep((s) => Math.max(0, s - 1));
+    }
+  };
 
   const handleQuantityChange = (change: number) =>
     setQuantity((prev) => Math.max(1, prev + change));
@@ -117,6 +204,21 @@ const FoodDetailsScreen: React.FC = () => {
 ? prev.filter((x) => x !== id)
 : [...prev, id]),
     );
+  const toggleUpsell = (id: string) =>
+    setSelectedUpsells((prev) =>
+      (prev.includes(id)
+? prev.filter((x) => x !== id)
+: [...prev, id]),
+    );
+
+  const upsellItems = useMemo(
+    () => [...DESSERTS, ...DRINKS].filter((item) => selectedUpsells.includes(item.id)),
+    [selectedUpsells],
+  );
+  const upsellTotal = useMemo(
+    () => upsellItems.reduce((sum, item) => sum + item.price, 0),
+    [upsellItems],
+  );
 
   /** Prix unitaire = base + suppléments cochés. */
   const unitPrice = useMemo(
@@ -129,8 +231,10 @@ const FoodDetailsScreen: React.FC = () => {
     [selectedExtras],
   );
   const total = unitPrice * quantity;
+  /** Total de l'étape sheet : plat + desserts/boissons ajoutés. */
+  const sheetTotal = total + upsellTotal;
 
-  /** Étape finale : ajoute au panier (prix = base + suppléments) puis file au panier. */
+  /** Étape finale : ajoute le plat (+ upsells) au panier puis file au panier. */
   const handleConfirm = () => {
     const selectedSize = productDetails.sizes.find((size) => size.id === selectedSizeId);
     dispatch(
@@ -148,6 +252,25 @@ const FoodDetailsScreen: React.FC = () => {
         },
       }),
     );
+
+    // Desserts et boissons choisis dans le tunnel, ajoutés au même panier.
+    upsellItems.forEach((item) => {
+      dispatch(
+        addItem({
+          cookerId: MOCK_COOKER_ID,
+          restaurantName: productDetails.restaurant,
+          item: {
+            kind: "dish",
+            id: item.cartId,
+            name: item.name,
+            price: item.price,
+            image: item.image,
+            quantity: 1,
+          },
+        }),
+      );
+    });
+
     setShowExtrasSheet(false);
     navigation.navigate("Cart", { paddingBottom: true });
   };
@@ -157,7 +280,7 @@ const FoodDetailsScreen: React.FC = () => {
     const active = selectedSizeId === size.id;
     return (
       <PressableScale
-        scaleTo={0.94}
+        scaleTo={1}
         className={`px-5 h-11 rounded-xl items-center justify-center ${
           active
 ? "bg-primary-500"
@@ -169,6 +292,39 @@ const FoodDetailsScreen: React.FC = () => {
 ? "text-white"
 : "text-typography-600"}`}>
           {size.label}
+        </Text>
+      </PressableScale>
+    );
+  };
+
+  /** Carte upsell (dessert / boisson) en grille : image + bouton d'ajout, prix. */
+  const UpsellCard: React.FC<{ item: Upsell }> = ({ item }) => {
+    const active = selectedUpsells.includes(item.id);
+    return (
+      <PressableScale
+        scaleTo={1}
+        className="w-[48%] mb-3"
+        onPress={() => toggleUpsell(item.id)}
+      >
+        <View className="relative">
+          <FoodImage uri={item.image} className="w-full h-28 rounded-2xl" />
+          <View
+            className={`absolute top-2 right-2 w-7 h-7 rounded-full items-center justify-center ${
+              active
+? "bg-primary-500"
+: "bg-black/45"
+            }`}
+          >
+            {active
+? <Check size={15} color={colors.onBrand} strokeWidth={3} />
+: <Plus size={15} color="#FFFFFF" strokeWidth={2.5} />}
+          </View>
+        </View>
+        <Text className="text-typography-900 text-sm font-semibold mt-2" numberOfLines={1}>
+          {item.name}
+        </Text>
+        <Text className="text-primary-600 text-2xs font-bold mt-0.5">
+          {formatPrice(item.price)}
         </Text>
       </PressableScale>
     );
@@ -340,7 +496,7 @@ const FoodDetailsScreen: React.FC = () => {
           <PressableScale
             scaleTo={0.98}
             className="flex-1 h-14 bg-primary-500 rounded-xl flex-row items-center justify-center gap-2"
-            onPress={() => setShowExtrasSheet(true)}
+            onPress={openSheet}
           >
             <Text className="text-white text-sm font-semibold">Ajouter au panier</Text>
             <View className="w-1 h-1 rounded-full bg-white/60" />
@@ -357,69 +513,146 @@ const FoodDetailsScreen: React.FC = () => {
             <ActionsheetDragIndicator />
           </ActionsheetDragIndicatorWrapper>
 
-          <VStack className="w-full mt-2 mb-1">
-            <Text className="text-typography-900 text-base font-bold">Un petit plus ?</Text>
+          {/* En-tête tunnel : retour + progression par étape */}
+          <HStack className="w-full items-center gap-3 mt-1 mb-4">
+            <PressableScale
+              scaleTo={0.9}
+              onPress={prevStep}
+              className="w-9 h-9 items-center justify-center rounded-full bg-background-50"
+            >
+              <ChevronLeft size={19} color={colors.icon} strokeWidth={2} />
+            </PressableScale>
+            <HStack className="flex-1 items-center gap-1.5">
+              {STEPS.map((s, i) => (
+                <View
+                  key={s.title}
+                  className={`flex-1 h-1 rounded-full ${
+                    i <= step
+? "bg-primary-500"
+: "bg-background-100"
+                  }`}
+                />
+              ))}
+            </HStack>
+            <Text className="text-typography-400 text-2xs font-bold w-7 text-right">
+              {step + 1}/3
+            </Text>
+          </HStack>
+
+          <VStack className="w-full mb-3">
+            <Text className="text-typography-900 text-lg font-bold">{STEPS[step].title}</Text>
             <Text className="text-typography-500 text-2xs font-medium mt-0.5">
-              Ajoute des suppléments, puis passe au panier
+              {STEPS[step].subtitle}
             </Text>
           </VStack>
 
           <ScrollView
             className="w-full"
-            style={{ maxHeight: 360 }}
+            style={{ maxHeight: 380 }}
             showsVerticalScrollIndicator={false}
           >
-            {EXTRAS.map((extra, index) => {
-              const active = selectedExtras.includes(extra.id);
-              const last = index === EXTRAS.length - 1;
-              return (
-                <PressableScale
-                  key={extra.id}
-                  scaleTo={0.98}
-                  onPress={() => toggleExtra(extra.id)}
-                >
-                  <HStack
-                    className={`items-center gap-3 py-3 ${
-                      last
+            {/* Étape 1 : suppléments */}
+            {step === 0
+? (
+              <View>
+                {EXTRAS.map((extra, index) => {
+                  const active = selectedExtras.includes(extra.id);
+                  const last = index === EXTRAS.length - 1;
+                  return (
+                    <PressableScale
+                      key={extra.id}
+                      scaleTo={1}
+                      onPress={() => toggleExtra(extra.id)}
+                    >
+                      <HStack
+                        className={`items-center gap-3 py-3 ${
+                          last
 ? ""
 : "border-b border-background-100"
-                    }`}
-                  >
-                    <FoodImage uri={extra.image} className="w-12 h-12 rounded-xl" />
-                    <VStack className="flex-1">
-                      <Text className="text-typography-900 text-sm font-semibold">
-                        {extra.name}
-                      </Text>
-                      <Text className="text-typography-500 text-2xs font-medium mt-0.5">
-                        + {formatPrice(extra.price)}
-                      </Text>
-                    </VStack>
-                    <View
-                      className={`w-6 h-6 rounded-full items-center justify-center ${
-                        active
+                        }`}
+                      >
+                        <FoodImage uri={extra.image} className="w-12 h-12 rounded-xl" />
+                        <VStack className="flex-1">
+                          <Text className="text-typography-900 text-sm font-semibold">
+                            {extra.name}
+                          </Text>
+                          <Text className="text-typography-500 text-2xs font-medium mt-0.5">
+                            + {formatPrice(extra.price)}
+                          </Text>
+                        </VStack>
+                        <View
+                          className={`w-6 h-6 rounded-full items-center justify-center ${
+                            active
 ? "bg-primary-500"
 : "border-2 border-background-200"
-                      }`}
-                    >
-                      {active
+                          }`}
+                        >
+                          {active
 ? <Check size={14} color={colors.onBrand} strokeWidth={3} />
 : null}
-                    </View>
-                  </HStack>
-                </PressableScale>
-              );
-            })}
+                        </View>
+                      </HStack>
+                    </PressableScale>
+                  );
+                })}
+              </View>
+            )
+: null}
+
+            {/* Étape 2 : desserts */}
+            {step === 1
+? (
+              <View className="flex-row flex-wrap justify-between pt-1">
+                {DESSERTS.map((item) => (
+                  <UpsellCard key={item.id} item={item} />
+                ))}
+              </View>
+            )
+: null}
+
+            {/* Étape 3 : boissons */}
+            {step === 2
+? (
+              <View className="flex-row flex-wrap justify-between pt-1">
+                {DRINKS.map((item) => (
+                  <UpsellCard key={item.id} item={item} />
+                ))}
+              </View>
+            )
+: null}
           </ScrollView>
 
-          <PressableScale
-            scaleTo={0.98}
-            className="h-14 w-full bg-primary-500 rounded-xl flex-row items-center justify-center gap-2 mt-4"
-            onPress={handleConfirm}
-          >
-            <Text className="text-white text-sm font-semibold">Ajouter au panier</Text>
-            <View className="w-1 h-1 rounded-full bg-white/60" />
-            <Text className="text-white text-sm font-bold">{formatPrice(total)}</Text>
-          </PressableScale>
+          <VStack className="w-full mt-4 gap-1">
+            <PressableScale
+              scaleTo={0.98}
+              className="h-14 w-full bg-primary-500 rounded-xl flex-row items-center justify-center gap-2"
+              onPress={step === 2
+? handleConfirm
+: nextStep}
+            >
+              <Text className="text-white text-sm font-semibold">
+                {step === 2
+? "Ajouter au panier"
+: "Continuer"}
+              </Text>
+              <View className="w-1 h-1 rounded-full bg-white/60" />
+              <Text className="text-white text-sm font-bold">{formatPrice(sheetTotal)}</Text>
+            </PressableScale>
+
+            {step > 0
+? (
+              <PressableScale
+                scaleTo={0.97}
+                className="h-10 items-center justify-center"
+                onPress={step === 2
+? handleConfirm
+: nextStep}
+              >
+                <Text className="text-typography-500 text-sm font-semibold">Passer</Text>
+              </PressableScale>
+            )
+: null}
+          </VStack>
         </ActionsheetContent>
       </Actionsheet>
     </View>
