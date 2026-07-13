@@ -5,6 +5,7 @@ import TabsNavigator from "./tabs-navigator";
 import { MainStackParamList } from "@/types/navigation";
 import RestaurantDetailsScreen from "@/screens/main/restaurant-details";
 import CartScreen from "@/screens/main/cart";
+import CheckoutScreen from "@/screens/main/checkout";
 import OrderScreen from "@/screens/main/order";
 import OrderTrackingScreen from "@/screens/main/order-tracking";
 import NotificationsScreen from "@/screens/main/notifications";
@@ -55,6 +56,10 @@ const MainNavigator = () => {
       <Stack.Screen
         name="AllRestaurants"
         component={AllRestaurantsScreen}
+      />
+      <Stack.Screen
+        name="Checkout"
+        component={CheckoutScreen}
       />
       <Stack.Screen
         name="Order"

@@ -6,6 +6,7 @@ import { ActivityIndicator, View } from "react-native";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { hydrateAuth, setHydrated } from "@/store/slices/auth";
 import { clearPersistedAuth, loadPersistedAuth, persistAuth } from "@/store/authPersistence";
+import { useLazyGetCustomerProfileQuery } from "@/store/api/customerApi";
 
 import AuthNavigator from "./auth-navigator";
 import MainNavigator from "./main-navigator";
@@ -15,7 +16,8 @@ const Stack = createStackNavigator();
 const RootNavigator = () => {
   const dispatch = useAppDispatch();
   const authState = useAppSelector((state) => state.auth);
-  const { isAuthenticated, isHydrated, status } = authState;
+  const { isAuthenticated, isHydrated, status, userId, customer } = authState;
+  const [fetchProfile] = useLazyGetCustomerProfileQuery();
 
   useEffect(() => {
     const restore = async () => {
@@ -40,6 +42,12 @@ const RootNavigator = () => {
       clearPersistedAuth();
     }
   }, [isAuthenticated, isHydrated, status, authState]);
+
+  useEffect(() => {
+    if (isAuthenticated && userId && !customer) {
+      fetchProfile(userId);
+    }
+  }, [isAuthenticated, userId, customer, fetchProfile]);
 
   if (!isHydrated) {
     return (

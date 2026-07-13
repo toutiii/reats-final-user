@@ -3,7 +3,7 @@ import type { StackNavigationProp } from "@react-navigation/stack";
 
 export type TabParamList = {
   Home: undefined;
-  Search: undefined;
+  Map: undefined;
   Cart: { paddingBottom?: boolean };
   Profile: undefined;
 };
@@ -18,7 +18,8 @@ export type MainStackParamList = {
   AllRestaurants: undefined;
   AllCategories: undefined;
   Order: undefined;
-  OrderTracking: { orderId: string };
+  Checkout: undefined;
+  OrderTracking: { orderId: number };
   Notifications: undefined;
   PersonalInfo: undefined;
   PaymentMethods: undefined;
