@@ -13,6 +13,7 @@ import {
   Flame,
   Heart,
   ThumbsUp,
+  Sparkles,
   LucideIcon,
 } from "lucide-react-native";
 import { Text } from "@/components/ui/text";
@@ -22,10 +23,12 @@ import FoodImage from "@/components/common/food-image";
 import PressableScale from "@/components/common/pressable-scale";
 import AppHeader from "@/components/common/app-header";
 import CountryFlag from "@/components/common/country-flag";
+import CategoryIcon from "@/components/common/category-icon";
 import PromoBadge from "@/components/common/promo-badge";
 import { products } from "@/mocks/products";
 import { restaurants } from "@/mocks/restaurants";
 import { countries } from "@/mocks/countries";
+import { cravings, Craving } from "@/mocks/cravings";
 import { Product } from "@/types/product";
 import { Restaurant } from "@/types/restaurant";
 import { useNavigation } from "@react-navigation/native";
@@ -80,6 +83,21 @@ const CountryChip: React.FC<{ name: string; code: string; onPress: () => void }>
       </View>
       <Text className="text-typography-700 text-2xs font-medium" numberOfLines={1}>
         {name}
+      </Text>
+    </PressableScale>
+  );
+};
+
+/** Chip envie : icône maison (même facture que les drapeaux) dans le carré, nom dessous. */
+const CravingChip: React.FC<{ craving: Craving; onPress: () => void }> = ({ craving, onPress }) => {
+  const { colors } = useTheme();
+  return (
+    <PressableScale scaleTo={0.94} onPress={onPress} className="items-center gap-2 w-[64px]">
+      <View className="w-14 h-14 rounded-2xl bg-background-50 items-center justify-center">
+        <CategoryIcon motif={craving.id} color={colors.icon} size={30} />
+      </View>
+      <Text className="text-typography-700 text-2xs font-medium" numberOfLines={1}>
+        {craving.name}
       </Text>
     </PressableScale>
   );
@@ -347,6 +365,20 @@ const HomeScreen = () => {
                 code={country.code}
                 onPress={() => goCountry(country.id)}
               />
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Envies du moment (axe transversal aux pays) */}
+        <View className="mb-7">
+          <SectionHeader title="Une envie&nbsp;?" icon={Sparkles} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 20, gap: 16 }}
+          >
+            {cravings.map((craving) => (
+              <CravingChip key={craving.id} craving={craving} onPress={goSearch} />
             ))}
           </ScrollView>
         </View>
