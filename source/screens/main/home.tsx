@@ -7,13 +7,15 @@ import {
   MapPin,
   Clock,
   ChevronRight,
-  UtensilsCrossed,
   Globe,
   Plus,
   Flame,
   Heart,
   ThumbsUp,
   Sparkles,
+  Tag,
+  BadgePlus,
+  Navigation,
   LucideIcon,
 } from "lucide-react-native";
 import { Text } from "@/components/ui/text";
@@ -41,6 +43,15 @@ import { useTabBarScrollHandler } from "@/components/common/tab-bar/scroll-conte
 
 /** Cuisinier mock (catalogue front sans `cookerID` réel pour l'instant). */
 const MOCK_COOKER_ID = 6;
+
+/** Rails métier dérivés des signaux portés par chaque resto. */
+const promoRestaurants = restaurants.filter((restaurant) => Boolean(restaurant.promo));
+const newRestaurants = restaurants.filter((restaurant) => restaurant.isNew);
+/** Distance « 1.2 km » → 1.2, pour trier du plus proche au plus loin. */
+const distanceKm = (distance: string): number => parseFloat(distance) || Number.MAX_SAFE_INTEGER;
+const nearbyRestaurants = [...restaurants].sort(
+  (a, b) => distanceKm(a.distance) - distanceKm(b.distance),
+);
 
 /** Titre de section : icône accent + libellé, action « Voir tout » discrète. */
 const SectionHeader: React.FC<{ title: string; icon: LucideIcon; onSeeAll?: () => void }> = ({
@@ -295,6 +306,55 @@ const RestaurantCard: React.FC<{ restaurant: Restaurant; onPress: () => void }> 
   );
 };
 
+/** Carte resto compacte pour les rails horizontaux (offres, nouveautés). */
+const RestaurantMiniCard: React.FC<{
+  restaurant: Restaurant;
+  tag?: string;
+  onPress: () => void;
+}> = ({ restaurant, tag, onPress }) => {
+  const { colors } = useTheme();
+  return (
+    <Pressable onPress={onPress} style={{ width: 232 }}>
+      <VStack className="rounded-2xl bg-background-50 overflow-hidden">
+        <View style={{ height: 112 }}>
+          <FoodImage uri={restaurant.image} className="w-full h-full" />
+          {tag
+? (
+            <View className="absolute top-2 left-2">
+              <PromoBadge label={tag} />
+            </View>
+          )
+: null}
+          <View className="absolute bottom-2 left-2 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+            <Star size={10} color={colors.star} fill={colors.star} strokeWidth={0} />
+            <Text className="text-2xs font-bold text-white">{restaurant.rating}</Text>
+          </View>
+        </View>
+        <VStack className="px-3 py-2.5 gap-0.5">
+          <Text className="text-typography-900 text-sm font-bold" numberOfLines={1}>
+            {restaurant.name}
+          </Text>
+          <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
+            {restaurant.cuisine}
+          </Text>
+          <HStack className="items-center gap-3 mt-1">
+            <HStack className="items-center gap-1">
+              <Clock size={11} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">
+                {restaurant.deliveryTime}
+              </Text>
+            </HStack>
+            <HStack className="items-center gap-1">
+              <MapPin size={11} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">{restaurant.distance}</Text>
+            </HStack>
+          </HStack>
+        </VStack>
+      </VStack>
+    </Pressable>
+  );
+};
+
 const HomeScreen = () => {
   const navigation = useNavigation<StackNavigation>();
   const { statusBarStyle, colors } = useTheme();
@@ -306,8 +366,10 @@ const HomeScreen = () => {
   const goSearch = () => navigation.navigate("Main", { screen: "Search" });
   const goCountry = (countryId: number) =>
     navigation.navigate("Main", { screen: "CategoriesDetails", params: { countryId } });
-  const goFoodDetails = () => navigation.navigate("Main", { screen: "FoodDetails" });
-  const goRestaurant = () => navigation.navigate("Main", { screen: "RestaurantDetails" });
+  const goFoodDetails = (productId: number) =>
+    navigation.navigate("Main", { screen: "FoodDetails", params: { productId } });
+  const goRestaurant = (restaurantId: number) =>
+    navigation.navigate("Main", { screen: "RestaurantDetails", params: { restaurantId } });
 
   return (
     <SafeAreaView className="flex-1 bg-background-0">
@@ -346,7 +408,93 @@ const HomeScreen = () => {
           </Pressable>
         </View>
 
-        {/* Cuisines du monde : les pays */}
+        {/* Envies du moment (axe transversal aux pays) */}
+        <View className="mb-7">
+          <SectionHeader title="Une envie&nbsp;?" icon={Sparkles} />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 20, gap: 16 }}
+          >
+            {cravings.map((craving) => (
+              <CravingChip key={craving.id} craving={craving} onPress={goSearch} />
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Offres du moment (promos en cours) */}
+        {promoRestaurants.length > 0
+? (
+          <View className="mb-7">
+            <SectionHeader
+              title="Offres du moment"
+              icon={Tag}
+              onSeeAll={() => navigation.navigate("Main", { screen: "AllRestaurants" })}
+            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
+            >
+              {promoRestaurants.map((restaurant) => (
+                <RestaurantMiniCard
+                  key={restaurant.id}
+                  restaurant={restaurant}
+                  tag={restaurant.promo}
+                  onPress={() => goRestaurant(restaurant.id)}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        )
+: null}
+
+        {/* Plats populaires */}
+        <View className="mb-7">
+          <SectionHeader
+            title="Plats populaires"
+            icon={Flame}
+            onSeeAll={() => navigation.navigate("Main", { screen: "AllRestaurants" })}
+          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
+          >
+            {products.map((dish) => (
+              <DishCard key={dish.id} product={dish} onPress={() => goFoodDetails(dish.id)} />
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Nouveau sur reats (derniers cuisiniers arrivés) */}
+        {newRestaurants.length > 0
+? (
+          <View className="mb-7">
+            <SectionHeader
+              title="Nouveau sur reats"
+              icon={BadgePlus}
+              onSeeAll={() => navigation.navigate("Main", { screen: "AllRestaurants" })}
+            />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
+            >
+              {newRestaurants.map((restaurant) => (
+                <RestaurantMiniCard
+                  key={restaurant.id}
+                  restaurant={restaurant}
+                  tag="Nouveau"
+                  onPress={() => goRestaurant(restaurant.id)}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        )
+: null}
+
+        {/* Cuisines du monde : exploration par pays (secondaire) */}
         <View className="mb-7">
           <SectionHeader
             title="Cuisines du monde"
@@ -369,48 +517,16 @@ const HomeScreen = () => {
           </ScrollView>
         </View>
 
-        {/* Envies du moment (axe transversal aux pays) */}
-        <View className="mb-7">
-          <SectionHeader title="Une envie&nbsp;?" icon={Sparkles} />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 16 }}
-          >
-            {cravings.map((craving) => (
-              <CravingChip key={craving.id} craving={craving} onPress={goSearch} />
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Plats populaires */}
-        <View className="mb-7">
-          <SectionHeader
-            title="Plats populaires"
-            icon={Flame}
-            onSeeAll={() => navigation.navigate("Main", { screen: "AllRestaurants" })}
-          />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}
-          >
-            {products.map((dish) => (
-              <DishCard key={dish.id} product={dish} onPress={goFoodDetails} />
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* Restaurants ouverts */}
+        {/* Autour de toi (du plus proche au plus loin) */}
         <View>
           <SectionHeader
-            title="Restaurants ouverts"
-            icon={UtensilsCrossed}
+            title="Autour de toi"
+            icon={Navigation}
             onSeeAll={() => navigation.navigate("Main", { screen: "AllRestaurants" })}
           />
           <View className="px-5">
-            {restaurants.slice(0, 5).map((restaurant) => (
-              <RestaurantCard key={restaurant.id} restaurant={restaurant} onPress={goRestaurant} />
+            {nearbyRestaurants.slice(0, 5).map((restaurant) => (
+              <RestaurantCard key={restaurant.id} restaurant={restaurant} onPress={() => goRestaurant(restaurant.id)} />
             ))}
           </View>
         </View>

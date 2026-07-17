@@ -30,7 +30,12 @@ const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant }) => {
     <PressableScale
       className="mb-3"
       scaleTo={0.98}
-      onPress={() => navigation.navigate("Main", { screen: "RestaurantDetails" })}
+      onPress={() =>
+        navigation.navigate("Main", {
+          screen: "RestaurantDetails",
+          params: { restaurantId: restaurant.id },
+        })
+      }
       accessibilityRole="button"
       accessibilityLabel={`${restaurant.name}, ${restaurant.cuisine}, noté ${restaurant.rating}`}
     >

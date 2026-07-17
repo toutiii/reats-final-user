@@ -63,7 +63,9 @@ const ProductCard: React.FC<CardProps> = ({ product, width, imageAspect = 1 }) =
       style={width
 ? { width }
 : undefined}
-      onPress={() => navigation.navigate("Main", { screen: "FoodDetails" })}
+      onPress={() =>
+        navigation.navigate("Main", { screen: "FoodDetails", params: { productId: product.id } })
+      }
       accessibilityRole="button"
       accessibilityLabel={`${product.name}, ${product.price} €`}
     >
