@@ -22,11 +22,12 @@ import {
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
 import FoodImage from "@/components/common/food-image";
 import PressableScale from "@/components/common/pressable-scale";
-import { productDetails } from "@/mocks/products";
+import { getDish, dishDetail, getRestaurantById } from "@/mocks/catalog";
+import { MainStackParamList } from "@/types/navigation";
 import { ProductSize } from "@/types/product";
 import { useAppDispatch } from "@/store/hooks";
 import { addItem } from "@/store/slices/cart";
@@ -172,9 +173,16 @@ const FoodDetailsScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const dispatch = useAppDispatch();
+  const route = useRoute<RouteProp<MainStackParamList, "FoodDetails">>();
+  const dish = getDish(route.params?.productId);
+  const detail = dishDetail(dish);
+  const restaurant = getRestaurantById(dish.restaurantId);
+  const deliveryInfo = restaurant.deliveryFee === "Free"
+? "Offerte"
+: restaurant.deliveryFee;
   const [quantity, setQuantity] = useState<number>(1);
   const [isFavorite, setIsFavorite] = useState<boolean>(false);
-  const [selectedSizeId, setSelectedSizeId] = useState<string>("14");
+  const [selectedSizeId, setSelectedSizeId] = useState<string>(detail.sizes[0]?.id ?? "");
   const [selectedExtras, setSelectedExtras] = useState<string[]>([]);
   const [selectedUpsells, setSelectedUpsells] = useState<string[]>([]);
   const [showExtrasSheet, setShowExtrasSheet] = useState<boolean>(false);
@@ -223,12 +231,12 @@ const FoodDetailsScreen: React.FC = () => {
   /** Prix unitaire = base + suppléments cochés. */
   const unitPrice = useMemo(
     () =>
-      productDetails.basePrice +
+      detail.basePrice +
       EXTRAS.filter((extra) => selectedExtras.includes(extra.id)).reduce(
         (sum, extra) => sum + extra.price,
         0,
       ),
-    [selectedExtras],
+    [selectedExtras, detail.basePrice],
   );
   const total = unitPrice * quantity;
   /** Total de l'étape sheet : plat + desserts/boissons ajoutés. */
@@ -236,17 +244,17 @@ const FoodDetailsScreen: React.FC = () => {
 
   /** Étape finale : ajoute le plat (+ upsells) au panier puis file au panier. */
   const handleConfirm = () => {
-    const selectedSize = productDetails.sizes.find((size) => size.id === selectedSizeId);
+    const selectedSize = detail.sizes.find((size) => size.id === selectedSizeId);
     dispatch(
       addItem({
         cookerId: MOCK_COOKER_ID,
-        restaurantName: productDetails.restaurant,
+        restaurantName: dish.restaurant,
         item: {
           kind: "dish",
-          id: Number(productDetails.id),
-          name: productDetails.name,
+          id: dish.id,
+          name: dish.name,
           price: unitPrice,
-          image: productDetails.image,
+          image: dish.image,
           size: selectedSize?.label,
           quantity,
         },
@@ -258,7 +266,7 @@ const FoodDetailsScreen: React.FC = () => {
       dispatch(
         addItem({
           cookerId: MOCK_COOKER_ID,
-          restaurantName: productDetails.restaurant,
+          restaurantName: dish.restaurant,
           item: {
             kind: "dish",
             id: item.cartId,
@@ -371,7 +379,7 @@ const FoodDetailsScreen: React.FC = () => {
         {/* Héros */}
         <View>
           <FoodImage
-            uri="https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=800&h=700&fit=crop"
+            uri={dish.image}
             style={{ height: HERO_HEIGHT }}
             className="w-full"
             gradient
@@ -392,52 +400,57 @@ const FoodDetailsScreen: React.FC = () => {
           </HStack>
 
           <Text className="text-typography-900 text-xl font-bold mb-1.5">
-            {productDetails.name}
+            {dish.name}
           </Text>
 
           <Text className="text-primary-500 text-2xs font-semibold mb-4">
-            {productDetails.restaurant}
+            {dish.restaurant}
           </Text>
 
-          {/* Méta : note, livraison, délai, calories */}
+          {/* Méta : note, livraison, délai */}
           <HStack className="items-center gap-4 mb-4 flex-wrap">
-            <HStack className="items-center gap-1">
-              <Star size={14} color={colors.star} fill={colors.star} strokeWidth={0} />
-              <Text className="text-typography-900 text-sm font-bold">{productDetails.rating}</Text>
-            </HStack>
+            {typeof dish.rating === "number"
+? (
+              <HStack className="items-center gap-1">
+                <Star size={14} color={colors.star} fill={colors.star} strokeWidth={0} />
+                <Text className="text-typography-900 text-sm font-bold">{dish.rating}</Text>
+              </HStack>
+            )
+: null}
             <HStack className="items-center gap-1">
               <Truck size={14} color={colors.iconMuted} strokeWidth={1.8} />
-              <Text className="text-typography-600 text-2xs font-semibold">
-                {productDetails.deliveryInfo}
-              </Text>
+              <Text className="text-typography-600 text-2xs font-semibold">{deliveryInfo}</Text>
             </HStack>
             <HStack className="items-center gap-1">
               <Clock size={14} color={colors.iconMuted} strokeWidth={1.8} />
               <Text className="text-typography-600 text-2xs font-semibold">
-                {productDetails.deliveryTime}
+                {restaurant.deliveryTime}
               </Text>
             </HStack>
-            <Text className="text-typography-600 text-2xs font-semibold">≈ 850 kcal</Text>
           </HStack>
 
           <Text className="text-typography-600 text-sm leading-6 mb-6">
-            {productDetails.description}
+            {detail.description}
           </Text>
 
-          {/* Sélecteur de taille */}
-          <View className="mb-6">
-            <HStack className="items-center gap-2 mb-3">
-              <Text className="text-typography-900 text-sm font-bold">Taille</Text>
-              <View className="bg-background-100 rounded-full px-2 py-0.5">
-                <Text className="text-typography-500 text-2xs font-semibold">Obligatoire</Text>
-              </View>
-            </HStack>
-            <HStack className="gap-2.5">
-              {productDetails.sizes.map((size) => (
-                <SizeOption key={size.id} size={size} />
-              ))}
-            </HStack>
-          </View>
+          {/* Sélecteur de taille (si le plat en propose) */}
+          {detail.sizes.length > 0
+? (
+            <View className="mb-6">
+              <HStack className="items-center gap-2 mb-3">
+                <Text className="text-typography-900 text-sm font-bold">Taille</Text>
+                <View className="bg-background-100 rounded-full px-2 py-0.5">
+                  <Text className="text-typography-500 text-2xs font-semibold">Obligatoire</Text>
+                </View>
+              </HStack>
+              <HStack className="gap-2.5">
+                {detail.sizes.map((size) => (
+                  <SizeOption key={size.id} size={size} />
+                ))}
+              </HStack>
+            </View>
+          )
+: null}
 
           {/* Instructions spéciales */}
           <View className="mb-6">
@@ -456,12 +469,16 @@ const FoodDetailsScreen: React.FC = () => {
           </View>
 
           {/* Ingrédients : liste texte, sans emoji */}
-          <View className="mb-2">
-            <Text className="text-typography-900 text-sm font-bold mb-2">Ingrédients</Text>
-            <Text className="text-typography-500 text-sm leading-5">
-              {productDetails.ingredients.map((ingredient) => ingredient.name).join(" · ")}
-            </Text>
-          </View>
+          {detail.ingredients.length > 0
+? (
+            <View className="mb-2">
+              <Text className="text-typography-900 text-sm font-bold mb-2">Ingrédients</Text>
+              <Text className="text-typography-500 text-sm leading-5">
+                {detail.ingredients.map((ingredient) => ingredient.name).join(" · ")}
+              </Text>
+            </View>
+          )
+: null}
         </View>
       </ScrollView>
 

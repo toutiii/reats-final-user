@@ -20,14 +20,17 @@ import {
 } from "@/components/ui/actionsheet";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
-import { useNavigation } from "@react-navigation/native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import ProductCard from "@/components/common/product-card";
 import FoodImage from "@/components/common/food-image";
 import PressableScale from "@/components/common/pressable-scale";
-import { products } from "@/mocks/products";
-import { StackNavigation } from "@/types/navigation";
-import { Category } from "@/types/restaurant";
-import { restaurant } from "@/mocks/restaurants";
+import {
+  getRestaurantById,
+  dishesForRestaurant,
+  restaurantCategories,
+  type DishCategory,
+} from "@/mocks/catalog";
+import { StackNavigation, MainStackParamList } from "@/types/navigation";
 import { useTheme } from "@/theme";
 
 const HERO_HEIGHT = 300;
@@ -36,20 +39,31 @@ const RestaurantDetailsScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigation>();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  const [selectedCategory, setSelectedCategory] = useState<string>("burger");
+  const route = useRoute<RouteProp<MainStackParamList, "RestaurantDetails">>();
+  const restaurant = getRestaurantById(route.params?.restaurantId);
+  const categories = restaurantCategories(restaurant.id);
+  const menu = dishesForRestaurant(restaurant.id);
+  const heroImages = [restaurant.image];
+
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
   const [showActionsheet, setShowActionsheet] = useState(false);
 
   const handleClose = () => setShowActionsheet(false);
   const handleCategorySelect = (categoryId: string) => setSelectedCategory(categoryId);
 
-  const selectedCategoryData = restaurant.categories.find(
-    (cat) => cat.id === selectedCategory,
-  );
+  const selectedCategoryData = categories.find((cat) => cat.id === selectedCategory);
+  const visibleDishes =
+    selectedCategory === "all"
+? menu
+: menu.filter((dish) => dish.subcategory === selectedCategory);
 
-  const isFreeDelivery = restaurant.deliveryInfo === "Free";
+  const isFreeDelivery = restaurant.deliveryFee === "Free";
+  const deliveryLabel = isFreeDelivery
+? "Livraison offerte"
+: restaurant.deliveryFee;
 
-  const CategoryButton: React.FC<{ category: Category }> = ({ category }) => {
+  const CategoryButton: React.FC<{ category: DishCategory }> = ({ category }) => {
     const active = selectedCategory === category.id;
     return (
       <PressableScale
@@ -108,26 +122,30 @@ const RestaurantDetailsScreen: React.FC = () => {
         {/* Héros */}
         <View>
           <FoodImage
-            uri={restaurant.images[currentImageIndex]}
+            uri={heroImages[currentImageIndex]}
             style={{ height: HERO_HEIGHT }}
             className="w-full"
             gradient
             gradientOpacity={0.3}
           />
-          <HStack className="items-center justify-center gap-2 absolute bottom-10 left-0 right-0">
-            {restaurant.images.map((_, index) => (
-              <TouchableOpacity
-                key={index}
-                className={`h-1.5 rounded-full ${
-                  index === currentImageIndex
+          {heroImages.length > 1
+? (
+            <HStack className="items-center justify-center gap-2 absolute bottom-10 left-0 right-0">
+              {heroImages.map((_, index) => (
+                <TouchableOpacity
+                  key={index}
+                  className={`h-1.5 rounded-full ${
+                    index === currentImageIndex
 ? "w-6 bg-white"
 : "w-1.5 bg-white/50"
-                }`}
-                onPress={() => setCurrentImageIndex(index)}
-                activeOpacity={0.8}
-              />
-            ))}
-          </HStack>
+                  }`}
+                  onPress={() => setCurrentImageIndex(index)}
+                  activeOpacity={0.8}
+                />
+              ))}
+            </HStack>
+          )
+: null}
         </View>
 
         {/* Feuille de contenu qui chevauche le héros */}
@@ -154,9 +172,7 @@ const RestaurantDetailsScreen: React.FC = () => {
 : "text-typography-600"
                 }`}
               >
-                {isFreeDelivery
-? "Livraison offerte"
-: restaurant.deliveryInfo}
+                {deliveryLabel}
               </Text>
             </HStack>
             <HStack className="items-center gap-1">
@@ -168,7 +184,7 @@ const RestaurantDetailsScreen: React.FC = () => {
           </HStack>
 
           <Text className="text-typography-500 text-sm font-medium leading-5 mb-5">
-            {restaurant.description}
+            {restaurant.cuisine}
           </Text>
 
           {/* Filtres catégories */}
@@ -178,7 +194,7 @@ const RestaurantDetailsScreen: React.FC = () => {
             contentContainerStyle={{ paddingRight: 20, gap: 8 }}
             className="mb-5 -mx-5 px-5"
           >
-            {restaurant.categories.map((category) => (
+            {categories.map((category) => (
               <CategoryButton key={category.id} category={category} />
             ))}
           </ScrollView>
@@ -196,8 +212,8 @@ const RestaurantDetailsScreen: React.FC = () => {
 
           {/* Grille produits */}
           <View className="flex-row flex-wrap justify-between">
-            {products.map((item) => (
-              <ProductCard key={item.id} product={item} imageAspect={4 / 3} />
+            {visibleDishes.map((dish) => (
+              <ProductCard key={dish.id} product={dish} imageAspect={4 / 3} />
             ))}
           </View>
         </View>

@@ -23,8 +23,8 @@ import CountryFlag from "@/components/common/country-flag";
 import CategoryTile from "@/components/common/category-tile";
 import { StackNavigation, MainStackParamList } from "@/types/navigation";
 import { restaurants } from "@/mocks/restaurants";
-import { products } from "@/mocks/products";
 import { getCountry, SUBCATEGORIES } from "@/mocks/countries";
+import { restaurantsForCountry, dishesForCountry, popularDishes } from "@/mocks/catalog";
 import { useTheme } from "@/theme";
 
 /** Icône par sous-catégorie de plats (style des catégories de la home). */
@@ -43,6 +43,18 @@ const CategoriesDetailsScreen: React.FC = () => {
   const country = getCountry(route.params?.countryId);
   const [subcategory, setSubcategory] = useState<string>("all");
 
+  const countryRestaurants = restaurantsForCountry(country.id);
+  const restaurantList = countryRestaurants.length > 0
+? countryRestaurants
+: restaurants;
+  const countryDishes = dishesForCountry(country.id);
+  const dishPool = countryDishes.length > 0
+? countryDishes
+: popularDishes;
+  const visibleDishes = subcategory === "all"
+? dishPool
+: dishPool.filter((dish) => dish.subcategory === subcategory);
+
   const goSearch = () => navigation.navigate("Main", { screen: "Search" });
 
   return (
@@ -50,7 +62,7 @@ const CategoriesDetailsScreen: React.FC = () => {
       <ScreenHeader
         showNotification
         title={country.name}
-        subtitle={`${products.length} plats · ${restaurants.length} restaurants`}
+        subtitle={`${dishPool.length} plats · ${restaurantList.length} restaurants`}
         onBack={() => navigation.goBack()}
       />
 
@@ -99,8 +111,8 @@ const CategoriesDetailsScreen: React.FC = () => {
         <View className="mb-7">
           <SectionHeader title="Plats populaires" icon={Flame} />
           <View className="px-5 flex-row flex-wrap justify-between">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} imageAspect={4 / 3} />
+            {visibleDishes.map((dish) => (
+              <ProductCard key={dish.id} product={dish} imageAspect={4 / 3} />
             ))}
           </View>
         </View>
@@ -108,7 +120,7 @@ const CategoriesDetailsScreen: React.FC = () => {
         <View>
           <SectionHeader title="Restaurants" icon={UtensilsCrossed} />
           <View className="px-5">
-            {restaurants.map((restaurant) => (
+            {restaurantList.map((restaurant) => (
               <RestaurantCard key={restaurant.id} restaurant={restaurant} />
             ))}
           </View>
