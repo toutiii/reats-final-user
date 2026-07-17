@@ -11,8 +11,8 @@ export type TabParamList = {
 export type MainStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList>;
   CategoriesDetails: { countryId: number } | undefined;
-  FoodDetails: undefined;
-  RestaurantDetails: undefined;
+  FoodDetails: { productId?: number } | undefined;
+  RestaurantDetails: { restaurantId?: number } | undefined;
   Cart: { paddingBottom: boolean };
   Search: undefined;
   AllRestaurants: undefined;
