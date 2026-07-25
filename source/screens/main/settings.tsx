@@ -1,21 +1,8 @@
 import React, { useState } from "react";
+import { ScrollView, View, Switch, Alert, StatusBar, Linking, Share } from "react-native";
 import {
-  SafeAreaView,
-  ScrollView,
-  TouchableOpacity,
-  StatusBar,
-  View,
-  Switch,
-  Alert,
-  Image,
-} from "react-native";
-import {
-  ChevronLeft,
   ChevronRight,
-  User,
   Bell,
-  CreditCard,
-  Shield,
   HelpCircle,
   MessageSquare,
   MapPin,
@@ -25,34 +12,33 @@ import {
   Smartphone,
   Star,
   Share2,
-  LogOut,
-  Settings as SettingsIcon
+  Settings as SettingsIcon,
+  LucideIcon,
 } from "lucide-react-native";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
-import { Heading } from "@/components/ui/heading";
 import { StackNavigationProp } from "@react-navigation/stack";
 import { RouteProp } from "@react-navigation/native";
+import ScreenHeader from "@/components/common/screen-header";
+import PressableScale from "@/components/common/pressable-scale";
+import { useTheme } from "@/theme";
 
 // Types
 interface SettingOption {
   id: string;
   title: string;
   subtitle?: string;
-  icon: React.ComponentType<any>;
-  iconColor?: string;
-  iconBgColor?: string;
+  icon: LucideIcon;
   type: "navigation" | "switch" | "action";
   value?: boolean;
   onPress?: () => void;
-  onToggle?: (value: boolean) => void;
+  onToggle?: (_value: boolean) => void;
   showBadge?: boolean;
-  badgeCount?: number;
   destructive?: boolean;
 }
 
-interface SettingSection {
+interface SettingSectionData {
   id: string;
   title: string;
   options: SettingOption[];
@@ -60,14 +46,10 @@ interface SettingSection {
 
 type RootStackParamList = {
   Settings: undefined;
-  Profile: undefined;
-  Notifications: undefined;
-  PaymentMethods: undefined;
-  Security: undefined;
   Help: undefined;
   About: undefined;
   Language: undefined;
-  Addresses: undefined;
+  Contact: undefined;
 };
 
 type SettingsScreenNavigationProp = {
@@ -76,7 +58,9 @@ type SettingsScreenNavigationProp = {
 };
 
 const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) => {
-  // États pour les switches
+  const { colors, statusBarStyle } = useTheme();
+
+  // États pour les interrupteurs
   const [pushNotifications, setPushNotifications] = useState(true);
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [smsNotifications, setSmsNotifications] = useState(false);
@@ -84,87 +68,35 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
   const [soundEffects, setSoundEffects] = useState(true);
   const [locationServices, setLocationServices] = useState(true);
 
-  // Données utilisateur mockées
-  const userData = {
-    name: "Marie Dubois",
-    email: "marie.dubois@email.com",
-    avatar: "https://avatar.iran.liara.run/public/29",
-    memberSince: "Membre depuis Jan 2023"
+  const handleRate = () => {
+    Linking.openURL("https://apps.apple.com/app/reats").catch(() => undefined);
   };
 
-  const handleLogout = () => {
-    Alert.alert(
-      "Déconnexion",
-      "Êtes-vous sûr de vouloir vous déconnecter ?",
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Déconnexion",
-          style: "destructive",
-          onPress: () => {
-            // Logique de déconnexion
-            console.log("Déconnexion");
-          }
-        }
-      ]
-    );
+  const handleShare = () => {
+    Share.share({
+      message: "Découvre reats, le meilleur des cuisines du monde livré chez toi : https://reats.app",
+    }).catch(() => undefined);
   };
 
   const handleDeleteAccount = () => {
     Alert.alert(
       "Supprimer le compte",
-      "Cette action est irréversible. Toutes vos données seront définitivement supprimées.",
+      "Cette action est irréversible. Toutes tes données seront définitivement supprimées.",
       [
         { text: "Annuler", style: "cancel" },
         {
           text: "Supprimer",
           style: "destructive",
           onPress: () => {
-            console.log("Suppression du compte");
-          }
-        }
-      ]
+            // Logique de suppression du compte
+          },
+        },
+      ],
     );
   };
 
-  // Configuration des sections
-  const settingSections: SettingSection[] = [
-    {
-      id: "account",
-      title: "Compte",
-      options: [
-        {
-          id: "profile",
-          title: "Profil personnel",
-          subtitle: "Modifier vos informations",
-          icon: User,
-          iconColor: "#3B82F6",
-          iconBgColor: "#DBEAFE",
-          type: "navigation",
-          onPress: () => navigation.navigate("Profile")
-        },
-        {
-          id: "addresses",
-          title: "Mes adresses",
-          subtitle: "Gérer vos adresses de livraison",
-          icon: MapPin,
-          iconColor: "#10B981",
-          iconBgColor: "#D1FAE5",
-          type: "navigation",
-          onPress: () => navigation.navigate("Addresses")
-        },
-        {
-          id: "payment",
-          title: "Moyens de paiement",
-          subtitle: "Cartes et portefeuilles",
-          icon: CreditCard,
-          iconColor: "#8B5CF6",
-          iconBgColor: "#EDE9FE",
-          type: "navigation",
-          onPress: () => navigation.navigate("PaymentMethods")
-        }
-      ]
-    },
+  // Configuration des sections — uniquement des réglages d'app (le compte vit dans Profil)
+  const settingSections: SettingSectionData[] = [
     {
       id: "notifications",
       title: "Notifications",
@@ -174,35 +106,29 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
           title: "Notifications push",
           subtitle: "Commandes et promotions",
           icon: Bell,
-          iconColor: "#F59E0B",
-          iconBgColor: "#FEF3C7",
           type: "switch",
           value: pushNotifications,
-          onToggle: setPushNotifications
+          onToggle: setPushNotifications,
         },
         {
           id: "email",
           title: "Notifications email",
           subtitle: "Newsletters et offres",
           icon: Bell,
-          iconColor: "#EF4444",
-          iconBgColor: "#FEE2E2",
           type: "switch",
           value: emailNotifications,
-          onToggle: setEmailNotifications
+          onToggle: setEmailNotifications,
         },
         {
           id: "sms",
           title: "Notifications SMS",
           subtitle: "Confirmations de commande",
           icon: Smartphone,
-          iconColor: "#06B6D4",
-          iconBgColor: "#CFFAFE",
           type: "switch",
           value: smsNotifications,
-          onToggle: setSmsNotifications
-        }
-      ]
+          onToggle: setSmsNotifications,
+        },
+      ],
     },
     {
       id: "preferences",
@@ -213,313 +139,204 @@ const SettingsScreen: React.FC<SettingsScreenNavigationProp> = ({ navigation }) 
           title: "Langue",
           subtitle: "Français",
           icon: Globe,
-          iconColor: "#6366F1",
-          iconBgColor: "#E0E7FF",
           type: "navigation",
-          onPress: () => navigation.navigate("Language")
+          onPress: () => navigation.navigate("Language"),
         },
         {
           id: "location",
           title: "Services de localisation",
           subtitle: "Pour de meilleures recommandations",
           icon: MapPin,
-          iconColor: "#10B981",
-          iconBgColor: "#D1FAE5",
           type: "switch",
           value: locationServices,
-          onToggle: setLocationServices
+          onToggle: setLocationServices,
         },
         {
           id: "sounds",
           title: "Sons et vibrations",
           subtitle: "Effets sonores de l'app",
           icon: Volume2,
-          iconColor: "#F97316",
-          iconBgColor: "#FFEDD5",
           type: "switch",
           value: soundEffects,
-          onToggle: setSoundEffects
+          onToggle: setSoundEffects,
         },
         {
           id: "dark",
           title: "Mode sombre",
           subtitle: "Apparence de l'application",
           icon: Moon,
-          iconColor: "#6B7280",
-          iconBgColor: "#F3F4F6",
           type: "switch",
           value: darkMode,
-          onToggle: setDarkMode
-        }
-      ]
+          onToggle: setDarkMode,
+        },
+      ],
     },
     {
       id: "support",
-      title: "Support & Légal",
+      title: "Support & légal",
       options: [
         {
           id: "help",
           title: "Centre d'aide",
           subtitle: "FAQ et assistance",
           icon: HelpCircle,
-          iconColor: "#14B8A6",
-          iconBgColor: "#CCFBF1",
           type: "navigation",
-          onPress: () => navigation.navigate("Help")
+          onPress: () => navigation.navigate("Help"),
         },
         {
           id: "contact",
           title: "Nous contacter",
-          subtitle: "Support client 24/7",
+          subtitle: "Support client 7j/7",
           icon: MessageSquare,
-          iconColor: "#8B5CF6",
-          iconBgColor: "#EDE9FE",
           type: "navigation",
           showBadge: true,
-          onPress: () => console.log("Contact")
+          onPress: () => navigation.navigate("Contact"),
         },
         {
           id: "rate",
           title: "Noter l'application",
-          subtitle: "Donnez votre avis sur l'App Store",
+          subtitle: "Donne ton avis sur l'App Store",
           icon: Star,
-          iconColor: "#FBBF24",
-          iconBgColor: "#FEF3C7",
           type: "navigation",
-          onPress: () => console.log("Rate app")
+          onPress: handleRate,
         },
         {
           id: "share",
           title: "Partager l'app",
-          subtitle: "Invitez vos amis",
+          subtitle: "Invite tes amis",
           icon: Share2,
-          iconColor: "#06B6D4",
-          iconBgColor: "#CFFAFE",
           type: "navigation",
-          onPress: () => console.log("Share app")
+          onPress: handleShare,
         },
         {
           id: "about",
           title: "À propos",
           subtitle: "Version 2.1.0",
           icon: SettingsIcon,
-          iconColor: "#6B7280",
-          iconBgColor: "#F3F4F6",
           type: "navigation",
-          onPress: () => navigation.navigate("About")
-        }
-      ]
+          onPress: () => navigation.navigate("About"),
+        },
+      ],
     },
-    {
-      id: "account_actions",
-      title: "Actions du compte",
-      options: [
-        {
-          id: "logout",
-          title: "Déconnexion",
-          icon: LogOut,
-          iconColor: "#EF4444",
-          iconBgColor: "#FEE2E2",
-          type: "action",
-          destructive: true,
-          onPress: handleLogout
-        }
-      ]
-    }
   ];
 
-  const SettingOptionComponent: React.FC<{ option: SettingOption }> = ({ option }) => {
-    const IconComponent = option.icon;
+  // Ligne de réglage plate : tuile d'icône neutre, libellé serré, interrupteur ou chevron
+  const SettingRow: React.FC<{ option: SettingOption; first: boolean }> = ({ option, first }) => {
+    const Icon = option.icon;
+    const isSwitch = option.type === "switch";
+    const rowClass = `px-3.5 py-3 ${first
+? ""
+: "border-t border-background-100"}`;
 
-    return (
-      <TouchableOpacity
-        className={`py-4 px-5 ${option.destructive
-? "active:bg-red-50"
-: "active:bg-gray-50"}`}
-        onPress={option.onPress}
-        activeOpacity={option.type === "switch"
-? 1
-: 0.7}
-        disabled={option.type === "switch"}
-      >
-        <HStack className="items-center justify-between">
-          <HStack className="items-center flex-1">
-            <View
-              className="w-10 h-10 rounded-2xl items-center justify-center mr-4"
-              style={{ backgroundColor: option.iconBgColor || "#F3F4F6" }}
+    const content = (
+      <HStack className="items-center gap-3">
+        <View className="w-9 h-9 rounded-xl bg-background-100 items-center justify-center">
+          <Icon
+            size={17}
+            color={option.destructive
+? colors.danger
+: colors.icon}
+            strokeWidth={1.9}
+          />
+        </View>
+
+        <VStack className="flex-1 gap-0.5">
+          <HStack className="items-center gap-2">
+            <Text
+              className={`text-sm font-semibold ${
+                option.destructive
+? "text-danger"
+: "text-typography-900"
+              }`}
             >
-              <IconComponent
-                size={18}
-                color={option.iconColor || "#6B7280"}
-                strokeWidth={2}
-              />
-            </View>
-
-            <VStack className="flex-1 mr-3">
-              <HStack className="items-center">
-                <Text className={`text-[16px] font-semibold ${
-                  option.destructive
-? "text-red-600"
-: "text-gray-900"
-                }`}>
-                  {option.title}
-                </Text>
-                {option.showBadge && (
-                  <View className="w-2 h-2 bg-orange-500 rounded-full ml-2" />
-                )}
-              </HStack>
-              {option.subtitle && (
-                <Text className="text-gray-500 text-[13px] mt-0.5">
-                  {option.subtitle}
-                </Text>
-              )}
-            </VStack>
+              {option.title}
+            </Text>
+            {option.showBadge
+? (
+              <View className="w-1.5 h-1.5 rounded-full bg-primary-500" />
+            )
+: null}
           </HStack>
-
-          {option.type === "switch" && option.onToggle
+          {option.subtitle
 ? (
-            <Switch
-              value={option.value}
-              onValueChange={option.onToggle}
-              trackColor={{ false: "#E5E7EB", true: "#FED7AA" }}
-              thumbColor={option.value
-? "#F97316"
-: "#9CA3AF"}
-            />
-          )
-: option.type === "navigation"
-? (
-            <ChevronRight size={18} color="#9CA3AF" strokeWidth={2} />
+            <Text className="text-2xs text-typography-500">{option.subtitle}</Text>
           )
 : null}
-        </HStack>
-      </TouchableOpacity>
+        </VStack>
+
+        {isSwitch && option.onToggle
+? (
+          <Switch
+            value={option.value}
+            onValueChange={option.onToggle}
+            trackColor={{ false: colors.surfaceMuted, true: colors.brand }}
+            thumbColor={colors.onBrand}
+            ios_backgroundColor={colors.surfaceMuted}
+          />
+        )
+: option.type === "navigation"
+? (
+          <ChevronRight size={18} color={colors.iconMuted} strokeWidth={2} />
+        )
+: null}
+      </HStack>
+    );
+
+    if (isSwitch) {
+      return <View className={rowClass}>{content}</View>;
+    }
+
+    return (
+      <PressableScale scaleTo={0.98} onPress={option.onPress} className={rowClass}>
+        {content}
+      </PressableScale>
     );
   };
 
-  const UserHeader: React.FC = () => (
-    <TouchableOpacity
-      className="bg-white rounded-3xl p-6 mb-6 active:scale-[0.99]"
-      onPress={() => navigation.navigate("Profile")}
-      activeOpacity={0.9}
-      style={{
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06,
-        shadowRadius: 12,
-        elevation: 3,
-      }}
-    >
-      <HStack className="items-center">
-        <Image
-          source={{ uri: userData.avatar }}
-          className="w-16 h-16 rounded-full mr-4"
-        />
-        <VStack className="flex-1">
-          <Text className="text-gray-900 text-[18px] font-bold mb-1">
-            {userData.name}
-          </Text>
-          <Text className="text-gray-600 text-[14px] mb-1">
-            {userData.email}
-          </Text>
-          <Text className="text-orange-600 text-[12px] font-medium">
-            {userData.memberSince}
-          </Text>
-        </VStack>
-        <View className="w-8 h-8 bg-orange-100 rounded-full items-center justify-center">
-          <ChevronRight size={16} color="#F97316" strokeWidth={2} />
-        </View>
-      </HStack>
-    </TouchableOpacity>
-  );
-
-  const SettingSection: React.FC<{ section: SettingSection }> = ({ section }) => (
-    <View className="mb-6">
-      <Text className="text-gray-700 text-[15px] font-semibold mb-4 px-5">
-        {section.title}
-      </Text>
-
-      <View
-        className="bg-white rounded-3xl overflow-hidden"
-        style={{
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.06,
-          shadowRadius: 12,
-          elevation: 3,
-        }}
-      >
-        {section.options.map((option, index) => (
-          <View key={option.id}>
-            <SettingOptionComponent option={option} />
-            {index < section.options.length - 1 && (
-              <View className="h-px bg-gray-100 ml-16" />
-            )}
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-
-  const DeleteAccountButton: React.FC = () => (
-    <TouchableOpacity
-      className="bg-red-50 border border-red-200 rounded-3xl p-4 mx-5 mb-6 active:bg-red-100"
-      onPress={handleDeleteAccount}
-      activeOpacity={0.8}
-    >
-      <Text className="text-red-600 text-[14px] font-semibold text-center">
-        Supprimer mon compte
-      </Text>
-    </TouchableOpacity>
-  );
-
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
-      <StatusBar barStyle="dark-content" backgroundColor="#f9fafb" />
+    <View className="flex-1 bg-background-0">
+      <StatusBar barStyle={statusBarStyle} backgroundColor="transparent" translucent />
 
-      {/* Header */}
-      <View className="bg-white border-b border-gray-100">
-        <HStack className="justify-between items-center px-5 py-4">
-          <TouchableOpacity
-            className="w-10 h-10 items-center justify-center rounded-xl bg-gray-50 active:bg-gray-100"
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.7}
-          >
-            <ChevronLeft size={22} color="#1f2937" strokeWidth={1.8} />
-          </TouchableOpacity>
-
-          <Heading className="text-gray-900 font-bold flex-1 text-center">
-            Paramètres
-          </Heading>
-
-          <View className="w-10" />
-        </HStack>
-      </View>
+      <ScreenHeader showNotification title="Réglages" onBack={() => navigation.goBack()} />
 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingTop: 12, paddingBottom: 40 }}
       >
-        <View className="px-5 pt-6">
-          {/* User Header */}
-          <UserHeader />
-
-          {/* Settings Sections */}
+        {/* Sections de réglages groupées */}
+        <VStack className="px-5 gap-5">
           {settingSections.map((section) => (
-            <SettingSection key={section.id} section={section} />
+            <VStack key={section.id} className="gap-2">
+              <Text className="text-typography-400 text-2xs font-semibold uppercase tracking-wider px-1">
+                {section.title}
+              </Text>
+              <VStack className="bg-background-50 rounded-2xl overflow-hidden">
+                {section.options.map((option, index) => (
+                  <SettingRow key={option.id} option={option} first={index === 0} />
+                ))}
+              </VStack>
+            </VStack>
           ))}
 
-          {/* Delete Account */}
-          <DeleteAccountButton />
+          {/* Suppression du compte — action destructive isolée */}
+          <PressableScale
+            scaleTo={0.98}
+            onPress={handleDeleteAccount}
+            className="bg-background-50 rounded-2xl px-3.5 py-3.5"
+          >
+            <Text className="text-danger text-sm font-semibold text-center">
+              Supprimer mon compte
+            </Text>
+          </PressableScale>
 
-          {/* App Version */}
-          <Text className="text-gray-400 text-[12px] text-center mt-4">
+          {/* Version de l'app */}
+          <Text className="text-typography-400 text-2xs text-center">
             Version 2.1.0 • Build 247
           </Text>
-        </View>
+        </VStack>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

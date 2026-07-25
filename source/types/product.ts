@@ -4,6 +4,11 @@ export interface Product {
     restaurant: string;
     price: number;
     image: string;
+    rating?: number;
+    /** Libellé de promo, ex. « -20% ». */
+    promo?: string;
+    /** Prix avant promo (barré à l'affichage). */
+    oldPrice?: number;
 }
 
 export interface ProductSize {

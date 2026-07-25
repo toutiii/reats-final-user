@@ -22,9 +22,15 @@ import {
   Montserrat_900Black_Italic,
 } from "@expo-google-fonts/montserrat";
 
+import { Provider } from "react-redux";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { StripeProvider } from "@stripe/stripe-react-native";
+
 import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
 import RootNavigator from "@/navigation/root-navigator";
-import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider, useTheme } from "@/theme";
+import { store } from "@/store";
+import { STRIPE_PUBLISHABLE_KEY } from "@/config/env";
 import "@/global.css";
 
 // Keep the splash screen visible while we fetch resources
@@ -66,10 +72,28 @@ const App: FC = () => {
   }
 
   return (
-    <GluestackUIProvider mode="light">
-      <AuthProvider>
-        <RootNavigator />
-      </AuthProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Provider store={store}>
+        <StripeProvider
+          publishableKey={STRIPE_PUBLISHABLE_KEY}
+          merchantIdentifier="merchant.net.reats"
+          urlScheme="reats"
+        >
+          <ThemeProvider>
+            <ThemedRoot />
+          </ThemeProvider>
+        </StripeProvider>
+      </Provider>
+    </GestureHandlerRootView>
+  );
+};
+
+/** Relaie la préférence de thème au provider gluestack (light / dark / system). */
+const ThemedRoot: FC = () => {
+  const { preference } = useTheme();
+  return (
+    <GluestackUIProvider mode={preference}>
+      <RootNavigator />
     </GluestackUIProvider>
   );
 };

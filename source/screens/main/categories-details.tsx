@@ -1,133 +1,132 @@
 import React, { useState } from "react";
+import { ScrollView, View } from "react-native";
 import {
-  ScrollView,
-  View,
-  TouchableOpacity,
-  SafeAreaView,
-  StatusBar,
-} from "react-native";
-import {
-  ChevronLeft,
-  ChevronDown,
-  Search,
+  Flame,
+  UtensilsCrossed,
+  LayoutGrid,
+  Salad,
+  Utensils,
+  IceCream,
+  CupSoda,
+  LucideIcon,
 } from "lucide-react-native";
+import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { HStack } from "@/components/ui/hstack";
+import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
-import { useNavigation } from "@react-navigation/native";
-import { Heading } from "@/components/ui/heading";
-import Filters from "@/components/filters";
+import ScreenHeader from "@/components/common/screen-header";
+import SearchBar from "@/components/common/search-bar";
+import SectionHeader from "@/components/common/section-header";
 import ProductCard from "@/components/common/product-card";
 import RestaurantCard from "@/components/common/restaurant-card";
-import { StackNavigation } from "@/types/navigation";
+import CountryFlag from "@/components/common/country-flag";
+import CategoryTile from "@/components/common/category-tile";
+import { StackNavigation, MainStackParamList } from "@/types/navigation";
 import { restaurants } from "@/mocks/restaurants";
-import { Restaurant } from "@/types/restaurant";
-import { products } from "@/mocks/products";
-import { Product } from "@/types/product";
+import { getCountry, SUBCATEGORIES } from "@/mocks/countries";
+import { restaurantsForCountry, dishesForCountry, popularDishes } from "@/mocks/catalog";
+import { useTheme } from "@/theme";
 
+/** Icône par sous-catégorie de plats (style des catégories de la home). */
+const SUBCAT_ICONS: Record<string, LucideIcon> = {
+  all: LayoutGrid,
+  starter: Salad,
+  main: Utensils,
+  dessert: IceCream,
+  drink: CupSoda,
+};
 
 const CategoriesDetailsScreen: React.FC = () => {
   const navigation = useNavigation<StackNavigation>();
-  const [selectedCategory, setSelectedCategory] = useState<string>("Burger");
-  const handleCategoryPress = (): void => {
-    console.log("Category selector pressed");
-  };
+  const route = useRoute<RouteProp<MainStackParamList, "CategoriesDetails">>();
+  const { colors } = useTheme();
+  const country = getCountry(route.params?.countryId);
+  const [subcategory, setSubcategory] = useState<string>("all");
 
-  const handleSearchPress = (): void => {
-    console.log("Search pressed");
-    navigation.navigate("Main", {screen: "Search"});
-  };
+  const countryRestaurants = restaurantsForCountry(country.id);
+  const restaurantList = countryRestaurants.length > 0
+? countryRestaurants
+: restaurants;
+  const countryDishes = dishesForCountry(country.id);
+  const dishPool = countryDishes.length > 0
+? countryDishes
+: popularDishes;
+  const visibleDishes = subcategory === "all"
+? dishPool
+: dishPool.filter((dish) => dish.subcategory === subcategory);
 
-  const handleFilterPress = (): void => {
-    console.log("Filter pressed");
-  };
-
-  const handleAddToCart = (burgerId: number): void => {
-    console.log("Add to cart:", burgerId);
-  };
-
-  const handleRestaurantPress = (restaurantId: number): void => {
-    console.log("Restaurant pressed:", restaurantId);
-  };
+  const goSearch = () => navigation.navigate("Main", { screen: "Search" });
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
-      <StatusBar barStyle="dark-content" backgroundColor="#f9fafb" />
-
-      {/* Header */}
-      <View className="bg-white border-b border-gray-100">
-        <HStack className="items-center justify-between px-5 py-4">
-          {/* Back Button */}
-          <TouchableOpacity
-            className="w-10 h-10 items-center justify-center rounded-xl bg-gray-50 active:bg-gray-100"
-            activeOpacity={0.7}
-            onPress={() => navigation.goBack()}
-          >
-            <ChevronLeft size={20} color="#1f2937" strokeWidth={2.5} />
-          </TouchableOpacity>
-
-          {/* Category Selector */}
-          <TouchableOpacity
-            className="flex-1 mx-6 active:opacity-70"
-            activeOpacity={0.7}
-            onPress={handleCategoryPress}
-          >
-            <HStack className="items-center justify-center">
-              <Text className="text-gray-900 text-[16px] font-bold tracking-[0.8px] uppercase">
-                {selectedCategory}
-              </Text>
-              <ChevronDown size={18} color="#6b7280" strokeWidth={2.5} className="ml-2" />
-            </HStack>
-          </TouchableOpacity>
-
-          {/* Action Buttons */}
-          <HStack className="items-center gap-3 gap-3">
-            {/* Search Button */}
-            <TouchableOpacity
-              className="w-11 h-11 bg-gray-900 rounded-full items-center justify-center shadow-lg active:scale-95"
-              activeOpacity={0.8}
-              onPress={handleSearchPress}
-            >
-              <Search size={18} color="#FFFFFF" strokeWidth={2} />
-            </TouchableOpacity>
-
-            {/* Filter Button */}
-            <Filters />
-          </HStack>
-        </HStack>
-      </View>
+    <View className="flex-1 bg-background-0">
+      <ScreenHeader
+        showNotification
+        title={country.name}
+        subtitle={`${dishPool.length} plats · ${restaurantList.length} restaurants`}
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 24 }}
       >
-        {/* Popular Burgers Section */}
-        <View className="px-5 pt-8 pb-6">
-          <Heading className="text-gray-900 text-2xl font-semibold mb-6 leading-6">
-            Popular Burgers
-          </Heading>
+        {/* Bandeau pays : drapeau + cuisine */}
+        <View className="px-5 pt-1 pb-4">
+          <HStack className="items-center gap-3">
+            <View className="w-14 h-14 rounded-2xl bg-background-50 items-center justify-center">
+              <CountryFlag code={country.code} color={colors.icon} size={36} />
+            </View>
+            <VStack className="flex-1">
+              <Text className="text-typography-900 text-lg font-bold">
+                Cuisine {country.name.toLowerCase()}
+              </Text>
+              <Text className="text-typography-500 text-2xs font-medium">{country.cuisine}</Text>
+            </VStack>
+          </HStack>
+        </View>
 
-          {/* Burgers Grid */}
-          <View className="flex-row flex-wrap justify-between">
-            {products.map((product: Product) => (
-              <ProductCard key={product.id} product={product} />
+        <View className="px-5 mb-5">
+          <SearchBar onPress={goSearch} placeholder={`Rechercher en ${country.name}`} />
+        </View>
+
+        {/* Sous-catégories de plats — tuiles icône, style catégories de la home */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}
+          className="mb-7"
+        >
+          {SUBCATEGORIES.map((sub) => (
+            <CategoryTile
+              key={sub.id}
+              icon={SUBCAT_ICONS[sub.id]}
+              label={sub.name}
+              active={subcategory === sub.id}
+              onPress={() => setSubcategory(sub.id)}
+            />
+          ))}
+        </ScrollView>
+
+        <View className="mb-7">
+          <SectionHeader title="Plats populaires" icon={Flame} />
+          <View className="px-5 flex-row flex-wrap justify-between">
+            {visibleDishes.map((dish) => (
+              <ProductCard key={dish.id} product={dish} imageAspect={4 / 3} />
             ))}
           </View>
         </View>
 
-        {/* Open Restaurants Section */}
-        <View className="px-5 pb-6">
-          <Heading className="text-gray-900 text-2xl font-semibold mb-6 leading-6">
-            Open Restaurants
-          </Heading>
-
-          {/* Restaurant Cards */}
-          {restaurants.map((restaurant: Restaurant) => (
-            <RestaurantCard key={restaurant.id} restaurant={restaurant} />
-          ))}
+        <View>
+          <SectionHeader title="Restaurants" icon={UtensilsCrossed} />
+          <View className="px-5">
+            {restaurantList.map((restaurant) => (
+              <RestaurantCard key={restaurant.id} restaurant={restaurant} />
+            ))}
+          </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 

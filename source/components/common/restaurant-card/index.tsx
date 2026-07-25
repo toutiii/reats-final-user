@@ -1,119 +1,131 @@
-import { View, Text, TouchableOpacity, Image } from "react-native";
+import { View } from "react-native";
 import React from "react";
 import { useNavigation } from "@react-navigation/native";
 import { HStack } from "@/components/ui/hstack";
-import { Star, Clock, Award, TrendingUp, Flame, MapPin } from "lucide-react-native";
+import { VStack } from "@/components/ui/vstack";
+import { Text } from "@/components/ui/text";
+import { Star, Clock, TrendingUp, Flame, MapPin, Heart } from "lucide-react-native";
 import { StackNavigation } from "@/types/navigation";
 import { Restaurant } from "@/types/restaurant";
+import FoodImage from "@/components/common/food-image";
+import PressableScale from "@/components/common/pressable-scale";
+import PromoBadge from "@/components/common/promo-badge";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { selectIsFavorite, toggleFavorite } from "@/store/slices/favorites";
+import { useTheme } from "@/theme";
 
 interface RestaurantCardProps {
   restaurant: Restaurant;
 }
 
+/** Carte restaurant — grammaire plate : image large, pastilles sobres, méta fine. */
 const RestaurantCard: React.FC<RestaurantCardProps> = ({ restaurant }) => {
-    const navigation = useNavigation<StackNavigation>();
-    return (
-      <TouchableOpacity
-      className="mb-5 active:scale-[0.98]"
-      activeOpacity={0.9}
-      onPress={() => navigation.navigate("Main", {screen: "RestaurantDetails"})}
-    >
-      <View
-        className="bg-white rounded-3xl overflow-hidden"
-        style={{
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.06,
-          shadowRadius: 12,
-          elevation: 3,
-        }}
-      >
-        <View className="h-44 bg-gray-200 relative overflow-hidden">
-          <Image
-            source={{ uri: restaurant.image }}
-            className="w-full h-full"
-            resizeMode="cover"
-          />
-          <View className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
+  const navigation = useNavigation<StackNavigation>();
+  const { colors } = useTheme();
+  const dispatch = useAppDispatch();
+  const isFavorite = useAppSelector(selectIsFavorite("restaurant", restaurant.id));
+  const isFree = restaurant.deliveryFee === "Free";
 
-          {(restaurant.isNew || restaurant.isFeatured || restaurant.isTrending) && (
-            <View className="absolute top-3 left-3">
-              {restaurant.isFeatured && (
-                <View className="bg-orange-500 px-3 py-1.5 rounded-full mb-2 flex-row items-center">
-                  <Award size={12} color="white" strokeWidth={2} />
-                  <Text className="text-white text-xs font-bold ml-1">FEATURED</Text>
-                </View>
-              )}
+  return (
+    <PressableScale
+      className="mb-3"
+      scaleTo={0.98}
+      onPress={() =>
+        navigation.navigate("Main", {
+          screen: "RestaurantDetails",
+          params: { restaurantId: restaurant.id },
+        })
+      }
+      accessibilityRole="button"
+      accessibilityLabel={`${restaurant.name}, ${restaurant.cuisine}, noté ${restaurant.rating}`}
+    >
+      <VStack className="bg-background-50 rounded-2xl overflow-hidden">
+        <View className="relative" style={{ aspectRatio: 16 / 9 }}>
+          <FoodImage uri={restaurant.image} className="w-full h-full" />
+
+          {(restaurant.isNew || restaurant.isTrending || restaurant.promo) && (
+            <View className="absolute top-2.5 left-2.5 flex-row gap-1.5">
+              {restaurant.promo
+? <PromoBadge label={restaurant.promo} />
+: null}
               {restaurant.isTrending && (
-                <View className="bg-amber-500 px-3 py-1.5 rounded-full mb-2 flex-row items-center">
-                  <TrendingUp size={12} color="white" strokeWidth={2} />
-                  <Text className="text-white text-xs font-bold ml-1">TRENDING</Text>
+                <View className="flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+                  <TrendingUp size={10} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text className="text-white text-2xs font-bold">Populaire</Text>
                 </View>
               )}
               {restaurant.isNew && (
-                <View className="bg-emerald-500 px-3 py-1.5 rounded-full flex-row items-center">
-                  <Flame size={12} color="white" strokeWidth={2} />
-                  <Text className="text-white text-xs font-bold ml-1">NEW</Text>
+                <View className="flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+                  <Flame size={10} color="#FFFFFF" strokeWidth={2.2} />
+                  <Text className="text-white text-2xs font-bold">Nouveau</Text>
                 </View>
               )}
             </View>
           )}
+
+          <View className="absolute bottom-2.5 left-2.5 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+            <Star size={10} color={colors.star} fill={colors.star} strokeWidth={0} />
+            <Text className="text-white text-2xs font-bold">{restaurant.rating}</Text>
+          </View>
+
+          <PressableScale
+            scaleTo={0.85}
+            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-black/35 items-center justify-center"
+            hitSlop={6}
+            onPress={() => dispatch(toggleFavorite({ kind: "restaurant", id: restaurant.id }))}
+            accessibilityRole="button"
+            accessibilityLabel="Mettre en favori"
+          >
+            <Heart
+              size={15}
+              color={isFavorite
+? colors.danger
+: "#FFFFFF"}
+              fill={isFavorite
+? colors.danger
+: "transparent"}
+              strokeWidth={2.2}
+            />
+          </PressableScale>
         </View>
 
-        <View className="p-5">
-          <Text className="text-gray-900 text-lg font-bold mb-1.5 leading-6">
+        <VStack className="px-3.5 py-3 gap-1">
+          <Text className="text-typography-900 text-[15px] font-bold" numberOfLines={1}>
             {restaurant.name}
           </Text>
-          <Text className="text-gray-500 text-sm font-medium mb-4 leading-5">
+          <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
             {restaurant.cuisine}
           </Text>
 
-          <HStack className="items-center flex-wrap">
-            <View className="bg-amber-50 rounded-full px-3 py-1.5 mr-2 mb-2">
-              <HStack className="items-center">
-                <Star size={13} color="#f59e0b" fill="#f59e0b" strokeWidth={0} />
-                <Text className="text-amber-700 font-bold ml-1.5 text-sm">
-                  {restaurant.rating}
-                </Text>
-              </HStack>
-            </View>
-
-            <View
-              className={`${restaurant.deliveryFee === "Free"
-? "bg-emerald-50"
-: "bg-orange-50"} px-3 py-1.5 rounded-full mr-2 mb-2`}
-            >
-              <Text
-                className={`${restaurant.deliveryFee === "Free"
-? "text-emerald-600"
-: "text-orange-600"} text-sm font-bold`}
-              >
-                {restaurant.deliveryFee}
+          <HStack className="items-center gap-x-3 gap-y-1 mt-1 flex-wrap">
+            <HStack className="items-center gap-1">
+              <Clock size={12} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">
+                {restaurant.deliveryTime}
               </Text>
-            </View>
-
-            <View className="bg-gray-50 rounded-full px-3 py-1.5 mr-2 mb-2">
-              <HStack className="items-center">
-                <Clock size={12} color="#6b7280" strokeWidth={1.8} />
-                <Text className="text-gray-600 text-sm font-semibold ml-1.5">
-                  {restaurant.deliveryTime}
-                </Text>
-              </HStack>
-            </View>
-
-            <View className="bg-gray-50 rounded-full px-3 py-1.5 mb-2">
-              <HStack className="items-center">
-                <MapPin size={12} color="#6b7280" strokeWidth={1.8} />
-                <Text className="text-gray-600 text-sm font-semibold ml-1.5">
-                  {restaurant.distance}
-                </Text>
-              </HStack>
-            </View>
+            </HStack>
+            <HStack className="items-center gap-1">
+              <MapPin size={12} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">
+                {restaurant.distance}
+              </Text>
+            </HStack>
+            <Text
+              className={`text-2xs font-semibold ${
+                isFree
+? "text-primary-500"
+: "text-typography-600"
+              }`}
+            >
+              {isFree
+? "Livraison offerte"
+: restaurant.deliveryFee}
+            </Text>
           </HStack>
-        </View>
-      </View>
-    </TouchableOpacity>
-    );
+        </VStack>
+      </VStack>
+    </PressableScale>
+  );
 };
 
-  export default RestaurantCard;
+export default RestaurantCard;

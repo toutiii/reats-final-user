@@ -1,54 +1,45 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ScrollView,
   View,
-  TouchableOpacity,
-  SafeAreaView,
   StatusBar,
-  Image,
-  Alert,
+  ActivityIndicator,
 } from "react-native";
-import {
-  ChevronLeft,
-  Camera,
-  User,
-  Mail,
-  Phone,
-  MapPin,
-  Calendar,
-  Edit3,
-  Save,
-} from "lucide-react-native";
+import { User, Phone, RotateCcw, Save } from "lucide-react-native";
+import { skipToken } from "@reduxjs/toolkit/query";
 import { HStack } from "@/components/ui/hstack";
 import { Text } from "@/components/ui/text";
-import { Input, InputField } from "@/components/ui/input";
+import { Input, InputField, InputSlot, InputIcon } from "@/components/ui/input";
 import { Button, ButtonText, ButtonIcon } from "@/components/ui/button";
 import { Avatar, AvatarFallbackText, AvatarImage } from "@/components/ui/avatar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useToast, Toast, ToastTitle } from "@/components/ui/toast";
+import { AppAlertConfirm } from "@/components/common/app-alert-confirm";
+import { AppAlertSuccess } from "@/components/common/app-alert-success";
+import ScreenHeader from "@/components/common/screen-header";
 import { useNavigation } from "@react-navigation/native";
 import { StackNavigationProp } from "@react-navigation/stack";
+import { useAppSelector } from "@/store/hooks";
+import { useTheme } from "@/theme";
+import {
+  useGetCustomerProfileQuery,
+  useUpdateCustomerProfileMutation,
+} from "@/store/api/customerApi";
 
-// Types
-interface PersonalInfo {
-  firstName: string;
-  lastName: string;
-  email: string;
+interface ProfileForm {
+  firstname: string;
+  lastname: string;
   phone: string;
-  address: string;
-  city: string;
-  dateOfBirth: string;
-  avatar: string;
 }
 
 interface FormField {
-  id: keyof PersonalInfo;
+  id: keyof ProfileForm;
   label: string;
   placeholder: string;
-  icon: React.ComponentType<any>;
-  type: "text" | "email" | "phone" | "date";
-  required: boolean;
+  icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+  type: "text" | "phone";
 }
 
-// Navigation types
 type RootStackParamList = {
   Home: undefined;
   Profile: undefined;
@@ -60,286 +51,283 @@ type PersonalInfoScreenNavigationProp = StackNavigationProp<
   "PersonalInfo"
 >;
 
+const formFields: FormField[] = [
+  {
+    id: "firstname",
+    label: "Prénom",
+    placeholder: "Entre ton prénom",
+    icon: User,
+    type: "text",
+  },
+  {
+    id: "lastname",
+    label: "Nom",
+    placeholder: "Entre ton nom",
+    icon: User,
+    type: "text",
+  },
+  {
+    id: "phone",
+    label: "Téléphone",
+    placeholder: "Entre ton numéro",
+    icon: Phone,
+    type: "phone",
+  },
+];
+
+const emptyForm: ProfileForm = { firstname: "", lastname: "", phone: "" };
+
 const PersonalInfoScreen: React.FC = () => {
   const navigation = useNavigation<PersonalInfoScreenNavigationProp>();
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
-  const [personalInfo, setPersonalInfo] = useState<PersonalInfo>({
-    firstName: "Vishal",
-    lastName: "Khadok",
-    email: "vishal.khadok@example.com",
-    phone: "+1 (555) 123-4567",
-    address: "2118 Thornridge Cir",
-    city: "Syracuse, NY 13201",
-    dateOfBirth: "15/08/1992",
-    avatar: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
-  });
+  const { colors, statusBarStyle } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { userId, customer } = useAppSelector((state) => state.auth);
 
-  const formFields: FormField[] = [
-    {
-      id: "firstName",
-      label: "First Name",
-      placeholder: "Enter your first name",
-      icon: User,
-      type: "text",
-      required: true,
-    },
-    {
-      id: "lastName",
-      label: "Last Name",
-      placeholder: "Enter your last name",
-      icon: User,
-      type: "text",
-      required: true,
-    },
-    {
-      id: "email",
-      label: "Email Address",
-      placeholder: "Enter your email",
-      icon: Mail,
-      type: "email",
-      required: true,
-    },
-    {
-      id: "phone",
-      label: "Phone Number",
-      placeholder: "Enter your phone number",
-      icon: Phone,
-      type: "phone",
-      required: true,
-    },
-    {
-      id: "address",
-      label: "Address",
-      placeholder: "Enter your address",
-      icon: MapPin,
-      type: "text",
-      required: false,
-    },
-    {
-      id: "city",
-      label: "City",
-      placeholder: "Enter your city",
-      icon: MapPin,
-      type: "text",
-      required: false,
-    },
-    {
-      id: "dateOfBirth",
-      label: "Date of Birth",
-      placeholder: "DD/MM/YYYY",
-      icon: Calendar,
-      type: "date",
-      required: false,
-    },
-  ];
+  const { isLoading, isFetching } = useGetCustomerProfileQuery(userId ?? skipToken);
+  const [updateProfile, { isLoading: isSaving }] = useUpdateCustomerProfileMutation();
 
-  const handleFieldChange = (field: keyof PersonalInfo, value: string): void => {
-    setPersonalInfo(prev => ({
-      ...prev,
-      [field]: value,
-    }));
+  const [hydrated, setHydrated] = useState<boolean>(false);
+  const [focusedField, setFocusedField] = useState<keyof ProfileForm | null>(null);
+  const [showConfirm, setShowConfirm] = useState<boolean>(false);
+  const [showSuccess, setShowSuccess] = useState<boolean>(false);
+  const [form, setForm] = useState<ProfileForm>(emptyForm);
+  const toast = useToast();
+
+  // Pré-remplit une fois avec les infos du store, puis laisse l'utilisateur éditer.
+  useEffect(() => {
+    if (customer && !hydrated) {
+      setForm({
+        firstname: customer.firstname,
+        lastname: customer.lastname,
+        phone: customer.phone,
+      });
+      setHydrated(true);
+    }
+  }, [customer, hydrated]);
+
+  const notify = (message: string, action: "success" | "error"): void => {
+    toast.show({
+      placement: "top",
+      render: ({ id }) => (
+        <Toast nativeID={`toast-${id}`} action={action} variant="solid">
+          <ToastTitle>{message}</ToastTitle>
+        </Toast>
+      ),
+    });
   };
 
-  const handleSave = async (): Promise<void> => {
-    setIsSaving(true);
+  const handleFieldChange = (field: keyof ProfileForm, value: string): void => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  };
 
-    const requiredFields = formFields.filter(field => field.required);
-    const missingFields = requiredFields.filter(field => !personalInfo[field.id].trim());
+  const requestSave = (): void => {
+    const missing = formFields.filter((field) => !form[field.id].trim());
+    if (missing.length > 0) {
+      notify(`Renseigne : ${missing.map((field) => field.label).join(", ")}`, "error");
+      return;
+    }
+    setShowConfirm(true);
+  };
 
-    if (missingFields.length > 0) {
-      Alert.alert(
-        "Missing Information",
-        `Please fill in the following required fields: ${missingFields.map(f => f.label).join(", ")}`
-      );
-      setIsSaving(false);
+  const handleConfirmSave = async (): Promise<void> => {
+    if (!customer) {
       return;
     }
 
     try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      Alert.alert(
-        "Success",
-        "Your personal information has been updated successfully.",
-        [{ text: "OK", onPress: () => setIsEditing(false) }]
-      );
-    } catch (error) {
-      Alert.alert(
-        "Error",
-        "Failed to update your information. Please try again."
-      );
-    } finally {
-      setIsSaving(false);
+      await updateProfile({
+        customerId: customer.id,
+        firstname: form.firstname.trim(),
+        lastname: form.lastname.trim(),
+        phone: form.phone.trim(),
+      }).unwrap();
+      setShowConfirm(false);
+      setShowSuccess(true);
+    } catch {
+      setShowConfirm(false);
+      notify("La mise à jour a échoué. Réessaie.", "error");
     }
   };
 
-  const handleCancel = (): void => {
-    setIsEditing(false);
-  };
-
-  const handleAvatarPress = (): void => {
-    if (isEditing) {
-      Alert.alert(
-        "Change Photo",
-        "Choose an option",
-        [
-          { text: "Camera", onPress: () => console.log("Camera selected") },
-          { text: "Photo Library", onPress: () => console.log("Gallery selected") },
-          { text: "Cancel", style: "cancel" },
-        ]
-      );
+  const handleReset = (): void => {
+    if (customer) {
+      setForm({
+        firstname: customer.firstname,
+        lastname: customer.lastname,
+        phone: customer.phone,
+      });
     }
+    setFocusedField(null);
   };
 
-  const InputGroup: React.FC<{ field: FormField }> = ({ field }) => {
-    const value = personalInfo[field.id];
+  const isDirty = customer
+    ? form.firstname !== customer.firstname ||
+      form.lastname !== customer.lastname ||
+      form.phone !== customer.phone
+    : false;
 
+  const initials = customer
+    ? `${customer.firstname.charAt(0)}${customer.lastname.charAt(0)}`.toUpperCase()
+    : "";
+  const photoUri = customer?.photo && customer.photo.startsWith("http")
+    ? customer.photo
+    : undefined;
+
+  if (isLoading && !customer) {
     return (
-      <View className="mb-8">
-        <Text className="text-gray-900 text-sm font-medium mb-3">
-          {field.label}
-          {field.required && <Text className="text-red-500"> *</Text>}
-        </Text>
-
-        <Input
-          variant="outline"
-          size="lg"
-          isDisabled={!isEditing || isSaving}
-          className="bg-white border-gray-200 rounded-full"
-        >
-          <InputField
-            placeholder={field.placeholder}
-            value={value}
-            onChangeText={(text) => handleFieldChange(field.id, text)}
-            keyboardType={
-              field.type === "email"
-? "email-address" :
-                field.type === "phone"
-? "phone-pad"
-: "default"
-            }
-            autoCapitalize={field.type === "email"
-? "none"
-: "words"}
-            className="text-gray-900 text-base"
-          />
-        </Input>
+      <View className="flex-1 bg-background-0 items-center justify-center">
+        <ActivityIndicator size="large" color={colors.brand} />
       </View>
     );
-  };
+  }
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <StatusBar barStyle="dark-content" backgroundColor="white" />
+    <View className="flex-1 bg-background-0">
+      <StatusBar barStyle={statusBarStyle} backgroundColor="transparent" translucent />
 
-      {/* Header */}
-      <View className="bg-white border-b border-gray-100">
-        <HStack className="items-center justify-between px-6 py-4">
-          <TouchableOpacity
-            className="w-10 h-10 items-center justify-center"
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.6}
-          >
-            <ChevronLeft size={24} color="#111827" strokeWidth={1.5} />
-          </TouchableOpacity>
-
-          <Text className="text-gray-900 text-lg font-medium">
-            Personal Information
-          </Text>
-
-          <TouchableOpacity
-            className="w-10 h-10 items-center justify-center"
-            onPress={() => setIsEditing(!isEditing)}
-            activeOpacity={0.6}
-            disabled={isSaving}
-          >
-            <Edit3 size={20} color="#111827" strokeWidth={1.5} />
-          </TouchableOpacity>
-        </HStack>
-      </View>
+      <ScreenHeader
+        showNotification
+        title="Informations personnelles"
+        onBack={() => navigation.goBack()}
+      />
 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: 24 }}
       >
-        {/* Avatar Section */}
-        <View className="items-center py-12 border-b border-gray-100">
-          <TouchableOpacity
-            className="relative"
-            onPress={handleAvatarPress}
-            activeOpacity={0.8}
-            disabled={!isEditing}
-          >
-            <Avatar size="2xl" className="border-2 border-gray-200">
-              <AvatarImage
-                source={{
-                  uri: "https://avatar.iran.liara.run/public/28",
-                }}
-              />
-              <AvatarFallbackText className="font-medium">
-                VK
-              </AvatarFallbackText>
+        {/* Identité : avatar plat + nom compact */}
+        <View className="items-center pt-6 pb-7">
+          <Avatar size="2xl" className="bg-primary-500">
+            {photoUri && <AvatarImage source={{ uri: photoUri }} />}
+            <AvatarFallbackText style={{ color: colors.onBrand }} className="font-bold">
+              {initials}
+            </AvatarFallbackText>
+          </Avatar>
 
-            </Avatar>
+          <Text className="text-typography-900 text-lg font-bold mt-3.5">
+            {customer
+? `${customer.firstname} ${customer.lastname}`
+: ""}
+          </Text>
+          {isFetching
+? (
+            <View className="mt-1">
+              <ActivityIndicator size="small" color={colors.brand} />
+            </View>
+          )
+: (
+            <Text className="text-typography-400 text-sm font-medium mt-0.5">
+              {customer?.phone}
+            </Text>
+          )}
+        </View>
 
-            {isEditing && (
-              <View className="absolute -bottom-1 -right-2 w-10 h-10 bg-orange-500 rounded-full items-center justify-center border-2 border-white">
-                <Camera size={18} color="white" strokeWidth={1.5} />
+        {/* Champs de profil — éditables directement */}
+        <View className="px-5 pt-2">
+          <Text className="text-2xs font-bold uppercase tracking-wider text-typography-400 mb-4">
+            Coordonnées
+          </Text>
+
+          {formFields.map((field) => {
+            const isFocused = focusedField === field.id;
+            const iconColor = isFocused
+? colors.brand
+: colors.iconMuted;
+            return (
+              <View key={field.id} className="mb-4">
+                <Text className="text-xs font-semibold text-typography-500 mb-2">
+                  {field.label}
+                </Text>
+
+                <Input
+                  variant="outline"
+                  size="xl"
+                  isDisabled={isSaving}
+                  className={`bg-background-50 rounded-2xl border ${
+                    isFocused
+? "border-primary-500"
+: "border-background-50"
+                  }`}
+                >
+                  <InputSlot className="pl-4">
+                    <InputIcon as={field.icon} size="md" style={{ color: iconColor }} />
+                  </InputSlot>
+                  <InputField
+                    placeholder={field.placeholder}
+                    placeholderTextColor={colors.placeholder}
+                    value={form[field.id]}
+                    onChangeText={(text) => handleFieldChange(field.id, text)}
+                    onFocus={() => setFocusedField(field.id)}
+                    onBlur={() => setFocusedField(null)}
+                    keyboardType={field.type === "phone"
+? "phone-pad"
+: "default"}
+                    autoCapitalize={field.type === "phone"
+? "none"
+: "words"}
+                    className="text-base text-typography-900 font-medium"
+                  />
+                </Input>
               </View>
-            )}
-          </TouchableOpacity>
-
-          <Text className="text-gray-900 text-xl font-medium mt-4">
-            {personalInfo.firstName} {personalInfo.lastName}
-          </Text>
-          <Text className="text-gray-500 text-base mt-1">
-            Food enthusiast
-          </Text>
+            );
+          })}
         </View>
-
-        {/* Form Fields */}
-        <View className="px-6 pt-8">
-          {formFields.map((field) => (
-            <InputGroup key={field.id} field={field} />
-          ))}
-        </View>
-
-        {/* Action Buttons */}
-        {isEditing && (
-          <View className="px-6 pt-4 pb-8">
-            <HStack className="gap-4">
-              <Button
-                variant="outline"
-                className="flex-1 border-gray-300 rounded-xl"
-                onPress={handleCancel}
-                isDisabled={isSaving}
-              >
-                <ButtonText className="text-gray-700">
-                  Cancel
-                </ButtonText>
-              </Button>
-
-              <Button
-                className="flex-1 bg-orange-500 rounded-xl"
-                onPress={handleSave}
-                isDisabled={isSaving}
-              >
-                <ButtonIcon as={Save} size="sm" className="mr-2" />
-                <ButtonText>
-                  {isSaving
-? "Saving..."
-: "Save"}
-                </ButtonText>
-              </Button>
-            </HStack>
-          </View>
-        )}
-
-        {/* Bottom Spacing */}
-        <View className="h-8" />
       </ScrollView>
-    </SafeAreaView>
+
+      {/* Barre d'action collée en bas */}
+      <View
+        style={{ paddingBottom: insets.bottom + 12 }}
+        className="px-5 pt-3 border-t border-background-100 bg-background-0"
+      >
+        <HStack className="gap-3">
+          {isDirty && (
+            <Button
+              variant="outline"
+              size="xl"
+              className="border-background-100 rounded-2xl h-14 px-5"
+              onPress={handleReset}
+              isDisabled={isSaving}
+              accessibilityLabel="Réinitialiser"
+            >
+              <ButtonIcon as={RotateCcw} size="sm" style={{ color: colors.iconMuted }} />
+            </Button>
+          )}
+
+          <Button
+            size="xl"
+            className="flex-1 bg-primary-500 rounded-2xl h-14"
+            onPress={requestSave}
+            isDisabled={isSaving || !isDirty}
+          >
+            <ButtonIcon as={Save} size="sm" className="mr-2 text-white" />
+            <ButtonText className="text-white text-base font-semibold">
+              {isDirty
+? "Enregistrer"
+: "À jour"}
+            </ButtonText>
+          </Button>
+        </HStack>
+      </View>
+
+      <AppAlertConfirm
+        isOpen={showConfirm}
+        onClose={() => setShowConfirm(false)}
+        onConfirm={handleConfirmSave}
+        title="Enregistrer les modifications ?"
+        description="Tes informations personnelles vont être mises à jour."
+        confirmLabel="Enregistrer"
+        isLoading={isSaving}
+      />
+
+      <AppAlertSuccess
+        isOpen={showSuccess}
+        onClose={() => setShowSuccess(false)}
+        title="C'est enregistré"
+        description="Tes informations personnelles ont été mises à jour."
+      />
+    </View>
   );
 };
 

@@ -5,6 +5,7 @@ import TabsNavigator from "./tabs-navigator";
 import { MainStackParamList } from "@/types/navigation";
 import RestaurantDetailsScreen from "@/screens/main/restaurant-details";
 import CartScreen from "@/screens/main/cart";
+import CheckoutScreen from "@/screens/main/checkout";
 import OrderScreen from "@/screens/main/order";
 import OrderTrackingScreen from "@/screens/main/order-tracking";
 import NotificationsScreen from "@/screens/main/notifications";
@@ -15,6 +16,10 @@ import PaymentMethodsScreen from "@/screens/main/payment-methods";
 import FAQsScreen from "@/screens/main/faqs";
 import UserReviewsScreen from "@/screens/main/user-reviews";
 import SettingsScreen from "@/screens/main/settings";
+import LanguageScreen from "@/screens/main/language";
+import HelpScreen from "@/screens/main/help";
+import ContactScreen from "@/screens/main/contact";
+import AboutScreen from "@/screens/main/about";
 import SearchScreen from "@/screens/main/search";
 import AllCategoriesScreen from "@/screens/main/all-categories";
 import AllRestaurantsScreen from "@/screens/main/all-restaurants";
@@ -55,6 +60,10 @@ const MainNavigator = () => {
       <Stack.Screen
         name="AllRestaurants"
         component={AllRestaurantsScreen}
+      />
+      <Stack.Screen
+        name="Checkout"
+        component={CheckoutScreen}
       />
       <Stack.Screen
         name="Order"
@@ -102,6 +111,26 @@ const MainNavigator = () => {
       <Stack.Screen
         name='Settings'
         component={SettingsScreen}
+      />
+
+      <Stack.Screen
+        name='Language'
+        component={LanguageScreen}
+      />
+
+      <Stack.Screen
+        name='Help'
+        component={HelpScreen}
+      />
+
+      <Stack.Screen
+        name='Contact'
+        component={ContactScreen}
+      />
+
+      <Stack.Screen
+        name='About'
+        component={AboutScreen}
       />
     </Stack.Navigator>
   );

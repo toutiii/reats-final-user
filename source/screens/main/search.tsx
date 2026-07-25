@@ -1,480 +1,323 @@
-import React, { useState, useEffect } from "react";
-import {
-  ScrollView,
-  View,
-  TouchableOpacity,
-  Image,
-  SafeAreaView,
-  StatusBar,
-  Animated,
-} from "react-native";
-import {
-  Bell,
-  Star,
-  TrendingUp,
-  Clock,
-  Menu,
-} from "lucide-react-native";
+import React, { memo, useState } from "react";
+import { ScrollView, View } from "react-native";
+import Animated from "react-native-reanimated";
+import { Star, TrendingUp, Clock, Plus, Store } from "lucide-react-native";
 import { HStack } from "@/components/ui/hstack";
 import { VStack } from "@/components/ui/vstack";
 import { Text } from "@/components/ui/text";
-import { Heading } from "@/components/ui/heading";
+import ScreenHeader from "@/components/common/screen-header";
 import SearchBar from "@/components/common/search-bar";
-import { StackNavigationProp } from "@react-navigation/stack";
+import SectionHeader from "@/components/common/section-header";
+import FoodImage from "@/components/common/food-image";
+import PressableScale from "@/components/common/pressable-scale";
+import { useNavigation } from "@react-navigation/native";
+import { StackNavigation } from "@/types/navigation";
+import { useTheme } from "@/theme";
+import { useTabBarScrollHandler } from "@/components/common/tab-bar/scroll-context";
 
-type RootStackParamList = {
-  Search: undefined;
-  CategoriesDetails: undefined;
-  FoodDetails: undefined;
-  RestaurantDetails: undefined;
-  Notifications: undefined;
+type Keyword = { id: number; text: string; trending: boolean };
+
+type SuggestedRestaurant = {
+  id: number;
+  name: string;
+  subtitle: string;
+  rating: number;
+  reviewCount: string;
+  deliveryTime: string;
+  isFree: boolean;
+  image: string;
+  isPromoted: boolean;
 };
 
-type SearchScreenNavigationProp = StackNavigationProp<
-  RootStackParamList,
-  "Search"
->;
+type PopularDish = {
+  id: number;
+  name: string;
+  description: string;
+  price: string;
+  originalPrice: string | null;
+  discount: string | null;
+  rating: number;
+  image: string;
+};
 
-
-const SearchScreen = ({ navigation }: { navigation: SearchScreenNavigationProp }) => {
-  const [searchText, setSearchText] = useState("Pizza");
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const searchAnimValue = useState(new Animated.Value(0))[0];
-  const fadeAnim = useState(new Animated.Value(0))[0];
-
-  useEffect(() => {
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 800,
-      useNativeDriver: true,
-    }).start();
-  }, []);
-
-  const handleSearchFocus = () => {
-    setIsSearchFocused(true);
-    Animated.timing(searchAnimValue, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: false,
-    }).start();
-  };
-
-  const handleSearchBlur = () => {
-    setIsSearchFocused(false);
-    Animated.timing(searchAnimValue, {
-      toValue: 0,
-      duration: 200,
-      useNativeDriver: false,
-    }).start();
-  };
-
-  const recentKeywords = [
-    { id: 1, text: "Burger", trending: true },
-    { id: 2, text: "Sandwich", trending: false },
-    { id: 3, text: "Pizza", trending: true },
-    { id: 4, text: "Sushi", trending: false },
-    { id: 5, text: "Pasta", trending: true },
-  ];
-
-  const suggestedRestaurants = [
-    {
-      id: 1,
-      name: "Pansi Restaurant",
-      subtitle: "Italian • European Cuisine",
-      rating: 4.7,
-      reviewCount: "2.1k",
-      deliveryTime: "25-30 min",
-      deliveryFee: "Free delivery",
-      image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=100&h=100&fit=crop",
-      isPromoted: true,
-    },
-    {
-      id: 2,
-      name: "American Spicy Burger Shop",
-      subtitle: "Burgers • Fast Food • American",
-      rating: 4.3,
-      reviewCount: "892",
-      deliveryTime: "20-25 min",
-      deliveryFee: "$2.99",
-      image: "https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=100&h=100&fit=crop",
-      isPromoted: false,
-    },
-    {
-      id: 3,
-      name: "Cafenio Coffee Club",
-      subtitle: "Coffee • Desserts • Breakfast",
-      rating: 4.0,
-      reviewCount: "456",
-      deliveryTime: "15-20 min",
-      deliveryFee: "$1.99",
-      image: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=100&h=100&fit=crop",
-      isPromoted: false,
-    },
-  ];
-
-  const popularFastFood = [
-    {
-      id: 1,
-      name: "European Pizza",
-      description: "Uttora Coffee House",
-      price: "$12.99",
-      originalPrice: "$15.99",
-      discount: "20%",
-      rating: 4.8,
-      image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=200&h=150&fit=crop",
-    },
-    {
-      id: 2,
-      name: "Buffalo Pizza",
-      description: "Cafenio Coffee Club",
-      price: "$14.50",
-      originalPrice: null,
-      discount: null,
-      rating: 4.6,
-      image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=200&h=150&fit=crop",
-    },
-  ];
-
-  const clearSearch = () => {
-    setSearchText("");
-  };
-
-  const borderColor = searchAnimValue.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["#E5E7EB", "#F97316"],
-  });
+// Chip de recherche récente : tuile plate, icône accent si tendance.
+const KeywordChip = memo(({ keyword }: { keyword: Keyword }) => {
+  const navigation = useNavigation<StackNavigation>();
+  const { colors } = useTheme();
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
-      <StatusBar barStyle="dark-content" backgroundColor="white" />
+    <PressableScale
+      scaleTo={0.95}
+      className="flex-row items-center gap-1.5 px-4 h-9 rounded-full bg-background-50"
+      onPress={() => navigation.navigate("Main", { screen: "CategoriesDetails" })}
+    >
+      {keyword.trending
+? (
+        <TrendingUp size={13} color={colors.brand} strokeWidth={2} />
+      )
+: null}
+      <Text className="text-typography-700 text-xs font-semibold">{keyword.text}</Text>
+    </PressableScale>
+  );
+});
 
-      {/* Header */}
-      <View className="bg-white border-b border-gray-100">
-        <HStack className="justify-between items-center px-5 py-4">
-          <TouchableOpacity
-            className="w-10 h-10 items-center justify-center rounded-xl bg-gray-50 active:bg-gray-100"
-            activeOpacity={0.7}
-          >
-            <Menu size={22} color="#1f2937" strokeWidth={1.8} />
-          </TouchableOpacity>
+KeywordChip.displayName = "KeywordChip";
 
-          <VStack className="flex-1 ml-4">
-            <TouchableOpacity activeOpacity={0.7}>
-              <HStack className="items-center">
-                <Heading className="text-gray-900 font-semibold">
-                 Search
-                </Heading>
-              </HStack>
-            </TouchableOpacity>
-          </VStack>
+// Carte restaurant compacte : vignette + méta fine sur une ligne.
+const SuggestedCard = memo(({ restaurant }: { restaurant: SuggestedRestaurant }) => {
+  const navigation = useNavigation<StackNavigation>();
+  const { colors } = useTheme();
 
-          <TouchableOpacity
-            className="relative active:scale-95"
-            activeOpacity={0.8}
-            onPress={() => navigation.navigate("Notifications")}
-          >
-            <View className="bg-gray-900 rounded-full p-2.5 shadow-lg shadow-black/10">
-              <Bell size={18} color="white" strokeWidth={1.8} />
+  return (
+    <PressableScale
+      scaleTo={0.98}
+      className="mb-3"
+      onPress={() => navigation.navigate("Main", { screen: "RestaurantDetails" })}
+    >
+      <HStack className="items-center bg-background-50 rounded-2xl p-3">
+        <View className="relative">
+          <FoodImage uri={restaurant.image} className="w-20 h-20 rounded-xl" />
+          {restaurant.isPromoted
+? (
+            <View className="absolute top-1.5 left-1.5 rounded-full bg-black/45 px-2 py-0.5">
+              <Text className="text-white text-2xs font-bold">Sponsorisé</Text>
             </View>
-            <View className="absolute -top-2 -right-1 bg-orange-500 rounded-full size-5 items-center justify-center border-2 border-white shadow-sm">
-              <Text className="text-white text-xs font-bold">2</Text>
-            </View>
-          </TouchableOpacity>
-        </HStack>
-      </View>
+          )
+: null}
+        </View>
 
-      <ScrollView
-        className="flex-1"
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
-      >
-        {/* Revolutionary Search Bar with Dynamic Animations */}
-        <Animated.View
-          className="pt-6 mb-2 px-5"
-          style={{ opacity: fadeAnim }}
-        >
-           <SearchBar />
-        </Animated.View>
+        <VStack className="flex-1 ml-3.5 gap-1">
+          <Text className="text-typography-900 text-sm font-semibold" numberOfLines={1}>
+            {restaurant.name}
+          </Text>
+          <Text className="text-typography-500 text-2xs font-medium" numberOfLines={1}>
+            {restaurant.subtitle}
+          </Text>
 
-        {/* Enhanced Recent Keywords with Trending Indicators */}
-        <Animated.View
-          className="px-6 mb-10"
-          style={{
-            opacity: fadeAnim,
-            transform: [{
-              translateY: fadeAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [20, 0],
-              }),
-            }],
-          }}
-        >
-          <HStack className="items-center justify-between mb-6">
-            <VStack>
-              <Heading className="text-gray-900 font-bold">
-                Recent Keywords
-              </Heading>
-              <Text className="text-gray-500 text-[13px] font-medium">
-                Your search history
+          <HStack className="items-center gap-3 mt-1">
+            <HStack className="items-center gap-1">
+              <Star size={12} color={colors.star} fill={colors.star} strokeWidth={0} />
+              <Text className="text-typography-600 text-2xs font-semibold">
+                {restaurant.rating}
               </Text>
-            </VStack>
-            <TouchableOpacity className="bg-orange-50 rounded-full px-4 py-2">
-              <Text className="text-orange-600 text-[12px] font-bold">Clear All</Text>
-            </TouchableOpacity>
+              <Text className="text-typography-400 text-2xs font-medium">
+                ({restaurant.reviewCount})
+              </Text>
+            </HStack>
+            <HStack className="items-center gap-1">
+              <Clock size={12} color={colors.iconMuted} strokeWidth={1.8} />
+              <Text className="text-typography-600 text-2xs font-medium">
+                {restaurant.deliveryTime}
+              </Text>
+            </HStack>
+          </HStack>
+        </VStack>
+      </HStack>
+    </PressableScale>
+  );
+});
+
+SuggestedCard.displayName = "SuggestedCard";
+
+// Carte plat plate (grille 2 colonnes) : image, pastilles sobres, prix accent.
+const PopularCard = memo(({ dish }: { dish: PopularDish }) => {
+  const navigation = useNavigation<StackNavigation>();
+  const { colors } = useTheme();
+
+  return (
+    <PressableScale
+      scaleTo={0.97}
+      className="flex-1"
+      onPress={() => navigation.navigate("Main", { screen: "FoodDetails" })}
+    >
+      <VStack className="bg-background-50 rounded-2xl overflow-hidden">
+        <View className="relative" style={{ aspectRatio: 4 / 3 }}>
+          <FoodImage uri={dish.image} className="w-full h-full" />
+
+          <View className="absolute bottom-2 left-2 flex-row items-center gap-1 rounded-full bg-black/45 px-2 py-0.5">
+            <Star size={10} color={colors.star} fill={colors.star} strokeWidth={0} />
+            <Text className="text-white text-2xs font-bold">{dish.rating.toFixed(1)}</Text>
+          </View>
+
+          {dish.discount
+? (
+            <View className="absolute top-2 left-2 rounded-full bg-black/45 px-2 py-0.5">
+              <Text className="text-white text-2xs font-bold">-{dish.discount}</Text>
+            </View>
+          )
+: null}
+        </View>
+
+        <VStack className="px-3 py-3 gap-1">
+          <Text className="text-typography-900 text-sm font-semibold" numberOfLines={1}>
+            {dish.name}
+          </Text>
+          <HStack className="items-center gap-1">
+            <Store size={12} color={colors.iconMuted} strokeWidth={1.8} />
+            <Text className="text-typography-500 text-2xs font-medium flex-1" numberOfLines={1}>
+              {dish.description}
+            </Text>
           </HStack>
 
+          <HStack className="items-center justify-between mt-1">
+            <HStack className="items-center gap-1.5">
+              <Text className="text-primary-500 text-sm font-bold">{dish.price}</Text>
+              {dish.originalPrice
+? (
+                <Text className="text-typography-400 text-2xs font-medium line-through">
+                  {dish.originalPrice}
+                </Text>
+              )
+: null}
+            </HStack>
+
+            <PressableScale
+              scaleTo={0.85}
+              className="w-7 h-7 bg-primary-500 rounded-full items-center justify-center"
+              hitSlop={8}
+            >
+              <Plus size={15} color={colors.onBrand} strokeWidth={2.4} />
+            </PressableScale>
+          </HStack>
+        </VStack>
+      </VStack>
+    </PressableScale>
+  );
+});
+
+PopularCard.displayName = "PopularCard";
+
+const recentKeywords: Keyword[] = [
+  { id: 1, text: "Burger", trending: true },
+  { id: 2, text: "Sandwich", trending: false },
+  { id: 3, text: "Pizza", trending: true },
+  { id: 4, text: "Sushi", trending: false },
+  { id: 5, text: "Pasta", trending: true },
+];
+
+const suggestedRestaurants: SuggestedRestaurant[] = [
+  {
+    id: 1,
+    name: "Pansi Restaurant",
+    subtitle: "Italien • Cuisine européenne",
+    rating: 4.7,
+    reviewCount: "2.1k",
+    deliveryTime: "25-30 min",
+    isFree: true,
+    image: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=200&h=200&fit=crop",
+    isPromoted: true,
+  },
+  {
+    id: 2,
+    name: "American Spicy Burger",
+    subtitle: "Burgers • Fast-food • Américain",
+    rating: 4.3,
+    reviewCount: "892",
+    deliveryTime: "20-25 min",
+    isFree: false,
+    image: "https://images.unsplash.com/photo-1571091718767-18b5b1457add?w=200&h=200&fit=crop",
+    isPromoted: false,
+  },
+  {
+    id: 3,
+    name: "Cafenio Coffee Club",
+    subtitle: "Café • Desserts • Brunch",
+    rating: 4.0,
+    reviewCount: "456",
+    deliveryTime: "15-20 min",
+    isFree: false,
+    image: "https://images.unsplash.com/photo-1554118811-1e0d58224f24?w=200&h=200&fit=crop",
+    isPromoted: false,
+  },
+];
+
+const popularFastFood: PopularDish[] = [
+  {
+    id: 1,
+    name: "European Pizza",
+    description: "Uttora Coffee House",
+    price: "$12.99",
+    originalPrice: "$15.99",
+    discount: "20%",
+    rating: 4.8,
+    image: "https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=300&h=240&fit=crop",
+  },
+  {
+    id: 2,
+    name: "Buffalo Pizza",
+    description: "Cafenio Coffee Club",
+    price: "$14.50",
+    originalPrice: null,
+    discount: null,
+    rating: 4.6,
+    image: "https://images.unsplash.com/photo-1513104890138-7c749659a591?w=300&h=240&fit=crop",
+  },
+];
+
+const SearchScreen = () => {
+  const navigation = useNavigation<StackNavigation>();
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const onScroll = useTabBarScrollHandler();
+
+  return (
+    <View className="flex-1 bg-background-0">
+      <ScreenHeader showNotification title="Recherche" onBack={() => navigation.goBack()} />
+
+      <Animated.ScrollView
+        className="flex-1"
+        showsVerticalScrollIndicator={false}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: 120 }}
+      >
+        <View className="px-5 pt-3 mb-6">
+          <SearchBar
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Rechercher un plat, un restaurant"
+          />
+        </View>
+
+        {/* Recherches récentes */}
+        <View className="mb-7">
+          <SectionHeader
+            title="Recherches récentes"
+            subtitle="Ton historique"
+            actionLabel="Effacer"
+            onActionPress={() => setSearchQuery("")}
+          />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingRight: 24 }}
+            contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
           >
             {recentKeywords.map((keyword) => (
-              <TouchableOpacity
-                key={keyword.id}
-                className="mr-3 px-5 py-3 rounded-2xl bg-white border border-gray-100 active:scale-95 active:bg-gray-50"
-                activeOpacity={0.9}
-                onPress={() => {
-                  setSearchText(keyword.text);
-                  navigation.navigate("CategoriesDetails");
-                }}
-                style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.04,
-                  shadowRadius: 8,
-                  elevation: 2,
-                }}
-              >
-                <HStack className="items-center">
-                  {keyword.trending && (
-                    <View className="mr-2">
-                      <TrendingUp size={14} color="#F97316" strokeWidth={2} />
-                    </View>
-                  )}
-                  <Text className="text-gray-700 font-semibold text-[14px] tracking-tight">
-                    {keyword.text}
-                  </Text>
-                </HStack>
-              </TouchableOpacity>
+              <KeywordChip key={keyword.id} keyword={keyword} />
             ))}
           </ScrollView>
-        </Animated.View>
+        </View>
 
-
-        <Animated.View
-          className="px-6 mb-6"
-          style={{
-            opacity: fadeAnim,
-            transform: [{
-              translateY: fadeAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [40, 0],
-              }),
-            }],
-          }}
-        >
-          <VStack className="mb-6">
-            <Heading className="text-gray-900 font-bold">
-              Suggested Restaurants
-            </Heading>
-            <Text className="text-gray-500 text-[13px] font-medium">
-              Handpicked for you based on your preferences
-            </Text>
-          </VStack>
-
-          <VStack className="space-y-4">
-            {suggestedRestaurants.map((restaurant, index) => (
-              <TouchableOpacity
-                key={restaurant.id}
-                className="active:scale-[0.98] active:bg-gray-50/50 rounded-3xl p-1 -m-1 mb-3"
-                activeOpacity={0.95}
-                onPress={() => navigation.navigate("RestaurantDetails")}
-                style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: 0.06,
-                  shadowRadius: 16,
-                  elevation: 4,
-                }}
-              >
-                <View className="bg-white rounded-[22px] p-5">
-                  <HStack className="items-center">
-                    <View className="relative mr-5">
-                      <View
-                        className="w-20 h-20 rounded-3xl bg-gray-100 overflow-hidden"
-                        style={{
-                          shadowColor: "#000",
-                          shadowOffset: { width: 0, height: 2 },
-                          shadowOpacity: 0.08,
-                          shadowRadius: 8,
-                          elevation: 3,
-                        }}
-                      >
-                        <Image
-                          source={{ uri: restaurant.image }}
-                          className="w-full h-full"
-                          resizeMode="cover"
-                        />
-                      </View>
-                      {restaurant.isPromoted && (
-                        <View className="absolute -top-1 -right-1 bg-gradient-to-r from-orange-500 to-red-500 rounded-full px-2 py-1">
-                          <Text className="text-white text-[8px] font-black">AD</Text>
-                        </View>
-                      )}
-                    </View>
-
-                    <VStack className="flex-1">
-                      <Text className="text-gray-900 text-[17px] font-bold mb-1 tracking-tight">
-                        {restaurant.name}
-                      </Text>
-                      <Text className="text-gray-500 text-[13px] font-medium mb-3 leading-5">
-                        {restaurant.subtitle}
-                      </Text>
-
-                      <HStack className="items-center justify-between">
-                        <HStack className="items-center">
-                          <View className="bg-amber-50 rounded-full px-3 py-1.5 mr-3">
-                            <HStack className="items-center">
-                              <Star size={12} color="#f59e0b" fill="#f59e0b" strokeWidth={0} />
-                              <Text className="text-amber-700 font-bold ml-1.5 text-[12px]">
-                                {restaurant.rating}
-                              </Text>
-                              <Text className="text-amber-600 font-medium ml-1 text-[11px]">
-                                ({restaurant.reviewCount})
-                              </Text>
-                            </HStack>
-                          </View>
-                        </HStack>
-
-                        <VStack className="items-end">
-                          <HStack className="items-center mb-1">
-                            <Clock size={12} color="#6b7280" strokeWidth={2} />
-                            <Text className="text-gray-600 text-[11px] font-semibold ml-1">
-                              {restaurant.deliveryTime}
-                            </Text>
-                          </HStack>
-                          <Text className={`text-[11px] font-bold ${restaurant.deliveryFee === "Free delivery"
-? "text-green-600"
-: "text-gray-600"}`}>
-                            {restaurant.deliveryFee}
-                          </Text>
-                        </VStack>
-                      </HStack>
-                    </VStack>
-                  </HStack>
-                </View>
-              </TouchableOpacity>
+        {/* Restaurants suggérés */}
+        <View className="mb-7">
+          <SectionHeader title="Restaurants suggérés" subtitle="Sélectionnés pour toi" />
+          <View className="px-5">
+            {suggestedRestaurants.map((restaurant) => (
+              <SuggestedCard key={restaurant.id} restaurant={restaurant} />
             ))}
-          </VStack>
-        </Animated.View>
+          </View>
+        </View>
 
-        {/* Popular Fast Food Cards */}
-        <Animated.View
-          className="px-6"
-          style={{
-            opacity: fadeAnim,
-            transform: [{
-              translateY: fadeAnim.interpolate({
-                inputRange: [0, 1],
-                outputRange: [60, 0],
-              }),
-            }],
-          }}
-        >
-          <VStack className="mb-6">
-            <Heading className="text-gray-900 font-bold">
-              Popular Fast Food
-            </Heading>
-            <Text className="text-gray-500 text-[13px] font-medium">
-              Trending dishes everyone loves
-            </Text>
-          </VStack>
-
-          <HStack className="justify-between gap-4">
-            {popularFastFood.map((item, index) => (
-              <TouchableOpacity
-                key={item.id}
-                className="flex-1 mr-4 last:mr-0 active:scale-[0.96]"
-                activeOpacity={0.95}
-                onPress={() => navigation.navigate("FoodDetails")}
-                style={{
-                  shadowColor: "#000",
-                  shadowOffset: { width: 0, height: 8 },
-                  shadowOpacity: 0.12,
-                  shadowRadius: 24,
-                  elevation: 8,
-                }}
-              >
-                <View className="bg-white rounded-[28px] overflow-hidden">
-                  <View className="relative h-36 bg-gray-100 overflow-hidden">
-                    <Image
-                      source={{ uri: item.image }}
-                      className="w-full h-full"
-                      resizeMode="cover"
-                    />
-
-                    {/* Gradient overlay */}
-                    <View
-                      className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent"
-                    />
-
-                    {/* Rating badge */}
-                    <View className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1">
-                      <HStack className="items-center">
-                        <Star size={10} color="#f59e0b" fill="#f59e0b" strokeWidth={0} />
-                        <Text className="text-gray-900 font-bold ml-1 text-sm">
-                          {item.rating}
-                        </Text>
-                      </HStack>
-                    </View>
-
-                    {/* Discount badge */}
-                    {item.discount && (
-                      <View className="absolute top-3 left-3 bg-gradient-to-r from-red-500 to-red-600 rounded-full px-2 py-1">
-                        <Text className="text-white text-[10px] font-black">
-                          -{item.discount}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  <View className="p-5">
-                    <Text className="text-gray-900 text-md font-bold mb-1 leading-5 tracking-tight">
-                      {item.name}
-                    </Text>
-                    <Text className="text-gray-500 text-sm font-medium mb-4 leading-4">
-                      {item.description}
-                    </Text>
-
-                    <HStack className="items-center justify-between">
-                      <VStack>
-                        <HStack className="items-center">
-                          <Text className="text-gray-900 text-md font-black">
-                            {item.price}
-                          </Text>
-                          {item.originalPrice && (
-                            <Text className="text-gray-400 text-[12px] font-medium line-through ml-2">
-                              {item.originalPrice}
-                            </Text>
-                          )}
-                        </HStack>
-                      </VStack>
-
-                      <TouchableOpacity
-                        className="bg-gradient-to-r from-orange-500 to-red-500 rounded-full w-8 h-8 items-center justify-center active:scale-90"
-                        activeOpacity={0.8}
-                      >
-                        <Text className="text-white font-black text-[16px]">+</Text>
-                      </TouchableOpacity>
-                    </HStack>
-                  </View>
-                </View>
-              </TouchableOpacity>
+        {/* Plats populaires */}
+        <View>
+          <SectionHeader title="Plats populaires" subtitle="Les plus commandés" />
+          <HStack className="px-5 gap-3">
+            {popularFastFood.map((dish) => (
+              <PopularCard key={dish.id} dish={dish} />
             ))}
           </HStack>
-        </Animated.View>
-      </ScrollView>
-    </SafeAreaView>
+        </View>
+      </Animated.ScrollView>
+    </View>
   );
 };
 

@@ -40,9 +40,8 @@ const ANIMATION_CONFIG = {
   useNativeDriver: true,
 };
 
-const SPRING_CONFIG = {
-  friction: 8,
-  tension: 40,
+const ANIM_CONFIG = {
+  duration: 300,
   useNativeDriver: true,
 };
 
@@ -216,9 +215,9 @@ const InputMultiSelectCity: React.FC<InputMultiSelectCityProps> = ({
       setErrorType("");
 
       // Animation d'apparition du tag
-      Animated.spring(animations.tagAppearAnimation, {
+      Animated.timing(animations.tagAppearAnimation, {
         toValue: 1,
-        ...SPRING_CONFIG,
+        ...ANIM_CONFIG,
       }).start();
 
       // Callback pour le parent avec le nouveau tableau mis à jour
@@ -281,9 +280,9 @@ const InputMultiSelectCity: React.FC<InputMultiSelectCityProps> = ({
       setSuggestions([]);
 
       // Animation de réapparition
-      Animated.spring(animations.selectionScale, {
+      Animated.timing(animations.selectionScale, {
         toValue: 1,
-        ...SPRING_CONFIG,
+        ...ANIM_CONFIG,
       }).start();
 
       // Callback pour le parent
